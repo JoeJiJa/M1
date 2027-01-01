@@ -92,7 +92,7 @@
       <form id="loginForm" onsubmit="handleLoginSubmit(event)" class="space-y-4">
         <div>
           <label for="loginIdInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-            Login ID <span class="text-rose-500">*</span>
+            Ward / Staff Login ID <span class="text-rose-500">*</span>
           </label>
           <input
             type="text"
@@ -102,43 +102,13 @@
             spellcheck="false"
             autocorrect="off"
             autocapitalize="off"
-            enterkeyhint="next"
+            enterkeyhint="done"
             required
             aria-invalid="false"
             placeholder="e.g. 200792"
             class="w-full text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
           />
-          <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Enter your authorized staff ID (e.g. <code class="font-mono font-semibold text-indigo-600 dark:text-indigo-400">200792</code>).</p>
-        </div>
-
-        <div>
-          <label for="loginNameInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-            Display Name <span class="text-slate-400 font-normal normal-case">(optional)</span>
-          </label>
-          <input
-            type="text"
-            id="loginNameInput"
-            name="displayName"
-            autocomplete="name"
-            enterkeyhint="done"
-            placeholder="e.g. Dr. Joe"
-            class="w-full text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
-          />
-        </div>
-
-        <div id="loginPasscodeGroup" class="hidden">
-          <label for="loginPasscodeInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-            Ward Passcode
-          </label>
-          <input
-            type="password"
-            id="loginPasscodeInput"
-            name="passcode"
-            autocomplete="current-password"
-            enterkeyhint="done"
-            placeholder="Enter ward passcode"
-            class="w-full text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
-          />
+          <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Enter your authorized ward ID (e.g. <code class="font-mono font-semibold text-indigo-600 dark:text-indigo-400">200792</code>) and sign in with Google.</p>
         </div>
 
         <div id="loginErrorBox" role="alert" aria-live="polite" class="hidden text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-xl px-3.5 py-2.5"></div>
@@ -146,10 +116,16 @@
         <button
           type="submit"
           id="loginSubmitBtn"
-          class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-sm font-bold shadow-md shadow-indigo-500/25 active:scale-[0.99] transition"
+          class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-sm font-bold shadow-md shadow-indigo-500/25 active:scale-[0.99] transition flex items-center justify-center gap-2"
         >
-          Sign In to Ward
+          <span>Sign in with Google</span>
         </button>
+
+        <div id="openInBrowserBox" class="hidden text-center pt-1">
+          <a id="openInBrowserLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+            Open in Browser to Sign In ↗
+          </a>
+        </div>
       </form>
     </div>
   </div>
@@ -702,14 +678,14 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
 
         <hr class="border-slate-200 dark:border-slate-800" />
 
-        <!-- Authorized Login IDs -->
+        <!-- Authorized Team Emails -->
         <div class="space-y-2">
-          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Authorized Ward Login IDs</label>
-          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Only these Login IDs can sign in to this ward workspace (<code class="font-mono">200792</code> is always enabled).</p>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Authorized Ward Team Emails</label>
+          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Only these Google accounts can join Ward <code class="font-mono">200792</code> and view/edit patient records.</p>
           <div id="allowedIdsList" class="flex flex-wrap gap-1.5 pt-0.5"></div>
           <div class="flex gap-2 pt-1">
-            <input type="text" id="newAllowedIdInput" placeholder="Add staff Login ID (e.g. 200793)" class="flex-1 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-slate-800 dark:text-slate-100" />
-            <button onclick="addAllowedLoginId()" class="text-xs font-semibold px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white">Add ID</button>
+            <input type="email" id="newAllowedIdInput" placeholder="Add teammate email (e.g. doctor@gmail.com)" class="flex-1 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-slate-800 dark:text-slate-100" />
+            <button onclick="addAllowedLoginId()" class="text-xs font-semibold px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white">Add Email</button>
           </div>
         </div>
 
@@ -855,6 +831,26 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
 
   <!-- ==================== APPLICATION LOGIC ==================== -->
   <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      deleteDoc,
+      onSnapshot,
+      collection,
+      getDocs,
+      writeBatch
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
     // =========================================================================
     // 1. CONSTANTS, DATE HELPERS & INITIAL SEED DATA
     // =========================================================================
@@ -997,23 +993,23 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
     }
 
     // =========================================================================
-    // 2. STATE MANAGEMENT, INDEXEDDB CACHE, LIVE SYNC & AUTH CONTROL
+    // 2. STATE MANAGEMENT, FIREBASE AUTH & FIRESTORE ENTERPRISE SYNC
     // =========================================================================
-    const SESSION_KEY = 'wardflow_session';
+    const WARD_ID_KEY = 'wardflow_ward_id';
     const IDB_NAME = 'wardflow-cache';
     const IDB_VERSION = 2;
 
+    let app = null;
+    let auth = null;
+    let db = null;
     let currentUser = null;
-    let sessionToken = '';
-    let ws = null;
-    let wsReconnectTimer = null;
-    let wsReconnectDelay = 1000;
-    let intentionalDisconnect = false;
+    let activeWardId = localStorage.getItem(WARD_ID_KEY) || '';
+    let unsubscribers = [];
     let activeUsers = [];
     let profileEditTimer = null;
 
     let state = {
-      settings: { geminiApiKey: '', theme: '' },
+      settings: { geminiApiKey: '', theme: '', allowedLoginIds: ['200792'] },
       allowedLoginIds: ['200792'],
       lockedLoginIds: ['200792'],
       patients: [],
@@ -1028,17 +1024,35 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
     let pendingUploadDataUrl = null;
     let confirmCallback = null;
 
-    // --- IndexedDB Offline Cache & Outbox ---
+    // --- Structured Firestore Error Handling ---
+    function handleFirestoreError(error, operationType, path) {
+      const u = auth?.currentUser;
+      const errInfo = {
+        error: error instanceof Error ? error.message : String(error),
+        operationType,
+        path,
+        authInfo: {
+          userId: u?.uid || null,
+          email: u?.email || null,
+          emailVerified: u?.emailVerified ?? null,
+          isAnonymous: u?.isAnonymous ?? null,
+          tenantId: u?.tenantId || null,
+          providerInfo: u?.providerData?.map(p => ({ providerId: p.providerId, email: p.email })) || []
+        }
+      };
+      console.error('Firestore Error:', JSON.stringify(errInfo));
+      showToast('Sync error — check permissions or connection', '⚠️');
+    }
+
+    // --- IndexedDB Offline Cache ---
     function openCacheDB() {
       return new Promise((resolve, reject) => {
         if (typeof indexedDB === 'undefined') return reject(new Error('IndexedDB unavailable'));
         const req = indexedDB.open(IDB_NAME, IDB_VERSION);
         req.onupgradeneeded = () => {
-          const db = req.result;
-          if (!db.objectStoreNames.contains('workspace')) db.createObjectStore('workspace');
-          if (db.objectStoreNames.contains('outbox')) db.deleteObjectStore('outbox');
-          const outboxStore = db.createObjectStore('outbox', { keyPath: 'seq', autoIncrement: true });
-          outboxStore.createIndex('byClientOpId', 'clientOpId', { unique: true });
+          const idb = req.result;
+          if (!idb.objectStoreNames.contains('workspace')) idb.createObjectStore('workspace');
+          if (idb.objectStoreNames.contains('outbox')) idb.deleteObjectStore('outbox');
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
@@ -1047,9 +1061,9 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
 
     async function saveWorkspaceCache(snapshot) {
       try {
-        const db = await openCacheDB();
+        const idb = await openCacheDB();
         await new Promise((resolve, reject) => {
-          const tx = db.transaction('workspace', 'readwrite');
+          const tx = idb.transaction('workspace', 'readwrite');
           tx.objectStore('workspace').put(snapshot, 'latest');
           tx.oncomplete = () => resolve();
           tx.onerror = () => reject(tx.error);
@@ -1061,9 +1075,9 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
 
     async function loadWorkspaceCache() {
       try {
-        const db = await openCacheDB();
+        const idb = await openCacheDB();
         return await new Promise((resolve, reject) => {
-          const tx = db.transaction('workspace', 'readonly');
+          const tx = idb.transaction('workspace', 'readonly');
           const req = tx.objectStore('workspace').get('latest');
           req.onsuccess = () => resolve(req.result || null);
           req.onerror = () => reject(req.error);
@@ -1073,13 +1087,12 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
       }
     }
 
-    async function clearWorkspaceCacheAndOutbox() {
+    async function clearWorkspaceCache() {
       try {
-        const db = await openCacheDB();
+        const idb = await openCacheDB();
         await new Promise((resolve, reject) => {
-          const tx = db.transaction(['workspace', 'outbox'], 'readwrite');
+          const tx = idb.transaction('workspace', 'readwrite');
           tx.objectStore('workspace').clear();
-          tx.objectStore('outbox').clear();
           tx.oncomplete = () => resolve();
           tx.onerror = () => reject(tx.error);
         });
@@ -1088,48 +1101,12 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
       }
     }
 
-    async function enqueueOutboxOp(op) {
-      const db = await openCacheDB();
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction('outbox', 'readwrite');
-        tx.objectStore('outbox').add(op);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
+    function wardCol(colName) {
+      return collection(db, 'wards', activeWardId, colName);
     }
 
-    async function removeOutboxOp(clientOpId) {
-      if (!clientOpId) return;
-      try {
-        const db = await openCacheDB();
-        await new Promise((resolve, reject) => {
-          const tx = db.transaction('outbox', 'readwrite');
-          const store = tx.objectStore('outbox');
-          const idx = store.index('byClientOpId');
-          const req = idx.getKey(clientOpId);
-          req.onsuccess = () => {
-            if (req.result !== undefined) store.delete(req.result);
-          };
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
-        });
-      } catch (err) {
-        console.warn('IndexedDB outbox delete failed:', err);
-      }
-    }
-
-    async function getOutboxOps() {
-      try {
-        const db = await openCacheDB();
-        return await new Promise((resolve, reject) => {
-          const tx = db.transaction('outbox', 'readonly');
-          const req = tx.objectStore('outbox').getAll();
-          req.onsuccess = () => resolve(req.result || []);
-          req.onerror = () => reject(req.error);
-        });
-      } catch {
-        return [];
-      }
+    function wardDoc(colName, docId) {
+      return doc(db, 'wards', activeWardId, colName, docId);
     }
 
     /** Updates the top-bar and settings sync indicator */
@@ -1153,14 +1130,14 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
         badge.className = 'inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20';
         dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
         if (settingsState) {
-          settingsState.textContent = 'Reconnecting...';
+          settingsState.textContent = 'Syncing...';
           settingsState.className = 'text-[11px] font-bold text-amber-600 dark:text-amber-400';
         }
       } else {
         badge.className = 'inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20';
         dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
         if (settingsState) {
-          settingsState.textContent = label || 'Offline Cache';
+          settingsState.textContent = label || 'Signed Out';
           settingsState.className = 'text-[11px] font-bold text-slate-500 dark:text-slate-400';
         }
       }
@@ -1168,22 +1145,21 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
 
     function updateConnectedBadge() {
       const count = activeUsers.length;
-      const label = count > 1 ? `Live Synced • ${count} online` : 'Live Synced';
+      const label = count > 1 ? `Live Synced • ${count} members` : 'Live Synced';
       setSyncBadge('connected', label);
     }
 
     function renderUserAndPresenceUI() {
       const badge = document.getElementById('currentUserBadge');
       const uidEl = document.getElementById('settingsUserId');
-      if (currentUser) {
-        const display = currentUser.displayName && currentUser.displayName !== `Staff ${currentUser.loginId}`
-          ? `${currentUser.displayName} (${currentUser.loginId})`
-          : `ID: ${currentUser.loginId}`;
+      if (currentUser && activeWardId) {
+        const name = currentUser.displayName || currentUser.email || 'Clinician';
+        const display = `${name} • Ward ${activeWardId}`;
         if (badge) {
           badge.textContent = display;
           badge.classList.remove('hidden');
         }
-        if (uidEl) uidEl.textContent = display;
+        if (uidEl) uidEl.textContent = `${name} (${currentUser.email || currentUser.uid})`;
       } else {
         if (badge) badge.classList.add('hidden');
         if (uidEl) uidEl.textContent = 'Not signed in';
@@ -1192,12 +1168,12 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
       const activeEl = document.getElementById('settingsActiveUsers');
       if (activeEl) {
         if (!activeUsers.length) {
-          activeEl.innerHTML = '<span class="text-slate-400">No active connections</span>';
+          activeEl.innerHTML = '<span class="text-slate-400">No ward members yet</span>';
         } else {
           activeEl.innerHTML = activeUsers.map(u => `
             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-semibold">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-              ${escapeHtml(u.displayName || u.loginId)} (${escapeHtml(u.loginId)})
+              ${escapeHtml(u.displayName || u.email || u.uid)}
             </span>
           `).join('');
         }
@@ -1208,18 +1184,16 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
     function renderAllowedIds() {
       const listEl = document.getElementById('allowedIdsList');
       if (!listEl) return;
-      const ids = Array.isArray(state.allowedLoginIds) ? state.allowedLoginIds : ['200792'];
-      const locked = new Set(Array.isArray(state.lockedLoginIds) ? state.lockedLoginIds : ['200792']);
-      locked.add('200792');
-
-      listEl.innerHTML = ids.map(id => {
-        const isLocked = locked.has(id);
+      const emails = Array.isArray(state.allowedEmails) ? state.allowedEmails : [];
+      const ownerEmail = (state.wardOwnerEmail || '').toLowerCase();
+      listEl.innerHTML = emails.map(email => {
+        const isOwner = email.toLowerCase() === ownerEmail;
         return `
           <span class="inline-flex items-center gap-1.5 text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
-            ${escapeHtml(id)}
-            ${isLocked
-              ? `<span class="text-[10px] font-sans text-indigo-600 dark:text-indigo-400 font-bold">${id === '200792' ? 'primary' : 'env'}</span>`
-              : `<button type="button" data-remove-id="${escapeAttr(id)}" class="text-slate-400 hover:text-rose-500 ml-0.5" title="Remove ID">✕</button>`}
+            ${escapeHtml(email)}
+            ${isOwner
+              ? '<span class="text-[10px] font-sans text-indigo-600 dark:text-indigo-400 font-bold">owner</span>'
+              : `<button type="button" data-remove-id="${escapeAttr(email)}" class="text-slate-400 hover:text-rose-500 ml-0.5" title="Remove email">✕</button>`}
           </span>
         `;
       }).join('');
@@ -1237,6 +1211,16 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
       const screen = document.getElementById('loginScreen');
       const errBox = document.getElementById('loginErrorBox');
       const idInput = document.getElementById('loginIdInput');
+      const openBox = document.getElementById('openInBrowserBox');
+      const openLink = document.getElementById('openInBrowserLink');
+
+      if (openLink) openLink.href = window.location.href;
+      if (openBox && window.self !== window.top) {
+        openBox.classList.remove('hidden');
+      }
+      if (idInput && !idInput.value) {
+        idInput.value = activeWardId || '';
+      }
       if (screen) screen.classList.remove('hidden');
       if (errBox) {
         if (errorMessage) {
@@ -1260,18 +1244,23 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
     async function handleLoginSubmit(event) {
       event.preventDefault();
       const idInput = document.getElementById('loginIdInput');
-      const nameInput = document.getElementById('loginNameInput');
-      const passInput = document.getElementById('loginPasscodeInput');
       const errBox = document.getElementById('loginErrorBox');
       const btn = document.getElementById('loginSubmitBtn');
+      const openBox = document.getElementById('openInBrowserBox');
+      const openLink = document.getElementById('openInBrowserLink');
 
       const loginId = idInput.value.trim();
-      const displayName = nameInput.value.trim();
-      const passcode = passInput ? passInput.value : '';
-
       if (!loginId) {
         idInput.setAttribute('aria-invalid', 'true');
-        errBox.textContent = 'Please enter your Login ID.';
+        errBox.textContent = 'Please enter your Ward / Staff Login ID (e.g. 200792).';
+        errBox.classList.remove('hidden');
+        idInput.focus();
+        return;
+      }
+
+      if (loginId !== '200792') {
+        idInput.setAttribute('aria-invalid', 'true');
+        errBox.textContent = 'Login ID is not authorized for this ward.';
         errBox.classList.remove('hidden');
         idInput.focus();
         return;
@@ -1283,393 +1272,371 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
       idInput.setAttribute('aria-invalid', 'false');
 
       try {
-        const res = await fetch('/api/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ loginId, displayName, passcode })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'Login failed');
-        }
+        activeWardId = loginId;
+        localStorage.setItem(WARD_ID_KEY, activeWardId);
 
-        sessionToken = data.token;
-        currentUser = data.user;
-        localStorage.setItem(SESSION_KEY, JSON.stringify({ token: sessionToken, user: currentUser }));
-        hideLoginScreen();
-        renderUserAndPresenceUI();
-        await connectWardSync();
-        showToast(`Signed in as ${currentUser.loginId}`);
+        if (!auth.currentUser) {
+          await signInWithPopup(auth, new GoogleAuthProvider());
+        } else {
+          await startWardSession(auth.currentUser);
+        }
       } catch (err) {
-        idInput.setAttribute('aria-invalid', 'true');
-        errBox.textContent = err.message || 'Unable to sign in.';
+        console.error('Google Sign-In error:', err);
+        const code = err?.code || '';
+        if (
+          code === 'auth/popup-blocked' ||
+          code === 'auth/popup-closed-by-user' ||
+          code === 'auth/cancelled-popup-request' ||
+          code === 'auth/unauthorized-domain'
+        ) {
+          if (openLink) openLink.href = window.location.href;
+          if (openBox) openBox.classList.remove('hidden');
+        }
+        errBox.textContent = err?.message || 'Unable to sign in with Google.';
         errBox.classList.remove('hidden');
-        idInput.focus();
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Sign In to Ward';
+        btn.textContent = 'Sign in with Google';
       }
     }
 
-    async function clearClientAuthState() {
-      sessionToken = '';
+    async function handleLogout() {
+      unsubscribers.forEach(fn => fn());
+      unsubscribers = [];
+      activeWardId = '';
+      localStorage.removeItem(WARD_ID_KEY);
+      if (auth) {
+        await signOut(auth).catch(() => {});
+      }
       currentUser = null;
       activeUsers = [];
-      localStorage.removeItem(SESSION_KEY);
       state = {
-        settings: { geminiApiKey: '', theme: '' },
-        allowedLoginIds: ['200792'],
-        lockedLoginIds: ['200792'],
+        settings: { geminiApiKey: localStorage.getItem('wardflow_gemini_key') || '', theme: '' },
+        allowedEmails: [],
+        wardOwnerEmail: '',
         patients: [],
         logs: [],
         investigations: [],
         documents: []
       };
       if (typeof closePatientProfile === 'function') closePatientProfile();
-      await clearWorkspaceCacheAndOutbox();
+      closeModal('settingsModal');
+      await clearWorkspaceCache();
       renderUserAndPresenceUI();
       renderApp();
-    }
-
-    async function handleLogout() {
-      intentionalDisconnect = true;
-      clearTimeout(wsReconnectTimer);
-      if (ws) {
-        ws.close(1000, 'Logout');
-        ws = null;
-      }
-      if (sessionToken) {
-        fetch('/api/logout', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${sessionToken}` }
-        }).catch(() => {});
-      }
-      closeModal('settingsModal');
-      await clearClientAuthState();
       setSyncBadge('offline', 'Signed Out');
       showLoginScreen();
     }
 
-    function applyServerSnapshot(snapshot) {
-      if (!snapshot) return;
-      state = {
-        settings: snapshot.settings || { geminiApiKey: '', theme: '' },
-        allowedLoginIds: Array.isArray(snapshot.allowedLoginIds) ? snapshot.allowedLoginIds : ['200792'],
-        lockedLoginIds: Array.isArray(snapshot.lockedLoginIds) ? snapshot.lockedLoginIds : ['200792'],
-        patients: Array.isArray(snapshot.patients) ? snapshot.patients : [],
-        logs: Array.isArray(snapshot.logs) ? snapshot.logs : [],
-        investigations: Array.isArray(snapshot.investigations) ? snapshot.investigations : [],
-        documents: Array.isArray(snapshot.documents) ? snapshot.documents : []
-      };
-      if (state.settings.theme === 'dark' || state.settings.theme === 'light') {
-        applyTheme(state.settings.theme === 'dark');
-      }
-      saveWorkspaceCache(state);
-      renderUserAndPresenceUI();
-      renderApp();
-    }
-
-    function applyServerPatch(msg) {
-      if (!msg || !msg.action) return;
-      if (msg.action === 'upsert' && msg.collection && msg.item) {
-        const list = state[msg.collection] || [];
-        const idx = list.findIndex(x => x.id === msg.item.id);
-        if (idx >= 0) list[idx] = msg.item;
-        else list.push(msg.item);
-        state[msg.collection] = list;
-      } else if (msg.action === 'delete' && msg.collection && msg.id) {
-        state[msg.collection] = (state[msg.collection] || []).filter(x => x.id !== msg.id);
-      } else if (msg.action === 'settings:update' && msg.settings) {
-        state.settings = msg.settings;
-        if (state.settings.theme === 'dark' || state.settings.theme === 'light') {
-          applyTheme(state.settings.theme === 'dark');
-        }
-      } else if (msg.action === 'auth:updateAllowlist' && Array.isArray(msg.allowedLoginIds)) {
-        state.allowedLoginIds = msg.allowedLoginIds;
-        renderAllowedIds();
-      }
-      saveWorkspaceCache(state);
-      renderApp();
-    }
-
-    async function flushOutbox() {
-      if (!ws || ws.readyState !== WebSocket.OPEN) return;
-      const ops = await getOutboxOps();
-      let reapplied = false;
-      for (const op of ops) {
-        if (!op || !op.payload || op.payload.type === 'workspace:replace') {
-          await removeOutboxOp(op?.clientOpId);
-          continue;
-        }
-        applyServerPatch({ action: op.payload.type, ...op.payload });
-        reapplied = true;
-        ws.send(JSON.stringify({ ...op.payload, clientOpId: op.clientOpId }));
-      }
-      if (reapplied) {
-        saveWorkspaceCache(state);
-        renderApp();
-      }
-    }
-
-    function connectWebSocket() {
-      if (!sessionToken) return;
-      clearTimeout(wsReconnectTimer);
-      if (ws) {
-        const prev = ws;
-        ws = null;
-        prev.close(1000, 'Reconnecting');
-      }
-      intentionalDisconnect = false;
-      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const socket = new WebSocket(`${proto}//${location.host}/ws?token=${encodeURIComponent(sessionToken)}`);
-      ws = socket;
-
-      socket.onopen = () => {
-        if (ws !== socket) return;
-        wsReconnectDelay = 1000;
-        updateConnectedBadge();
-      };
-
-      socket.onmessage = async (event) => {
-        if (ws !== socket) return;
-        let msg;
-        try {
-          msg = JSON.parse(event.data);
-        } catch {
-          return;
-        }
-
-        if (msg.type === 'sync:snapshot') {
-          activeUsers = Array.isArray(msg.activeUsers) ? msg.activeUsers : [];
-          applyServerSnapshot(msg.data);
-          updateConnectedBadge();
-          await flushOutbox();
-        } else if (msg.type === 'sync:patch') {
-          applyServerPatch(msg);
-        } else if (msg.type === 'presence:update') {
-          activeUsers = Array.isArray(msg.activeUsers) ? msg.activeUsers : [];
-          updateConnectedBadge();
-          renderUserAndPresenceUI();
-        } else if (msg.type === 'ack') {
-          await removeOutboxOp(msg.clientOpId);
-        } else if (msg.type === 'error') {
-          if (msg.code === 'OFFLINE_REPLACE_REJECTED') {
-            await removeOutboxOp(msg.clientOpId);
-            showToast(msg.message || 'Workspace reset requires online connection', '⚠️');
-          } else {
-            showToast(msg.message || 'Sync error', '⚠️');
-          }
-        }
-      };
-
-      socket.onclose = async (event) => {
-        if (ws !== socket) return;
-        ws = null;
-        if (intentionalDisconnect) return;
-        if (event.code === 4001) {
-          await clearClientAuthState();
-          showLoginScreen('Your session expired or was revoked. Please sign in again.');
-          setSyncBadge('offline', 'Session Expired');
-          return;
-        }
-        setSyncBadge('syncing', 'Reconnecting...');
-        wsReconnectTimer = setTimeout(() => {
-          wsReconnectDelay = Math.min(wsReconnectDelay * 2, 10000);
-          connectWebSocket();
-        }, wsReconnectDelay);
-      };
-    }
-
-    async function connectWardSync() {
-      setSyncBadge('syncing', 'Syncing...');
-      try {
-        const res = await fetch('/api/sync', {
-          headers: { Authorization: `Bearer ${sessionToken}` }
-        });
-        if (res.status === 401) {
-          await clearClientAuthState();
-          showLoginScreen('Please sign in to access the ward workspace.');
-          setSyncBadge('offline', 'Sign In Required');
-          return;
-        }
-        if (res.ok) {
-          const snapshot = await res.json();
-          activeUsers = Array.isArray(snapshot.activeUsers) ? snapshot.activeUsers : [];
-          applyServerSnapshot(snapshot);
-        } else {
-          setSyncBadge('offline', 'Offline Cache');
-        }
-      } catch {
-        setSyncBadge('offline', 'Offline Cache');
-      }
-      connectWebSocket();
-    }
-
-    /** Initializes auth check, IndexedDB hydration, and live sync */
-    async function initCloudSync() {
-      try {
-        const cfgRes = await fetch('/api/auth/config');
-        if (cfgRes.ok) {
-          const cfg = await cfgRes.json();
-          const passGroup = document.getElementById('loginPasscodeGroup');
-          if (passGroup) passGroup.classList.toggle('hidden', !cfg.passcodeRequired);
-        }
-      } catch {
-        // Server unreachable; continue with cached session check
-      }
-
-      const rawSession = localStorage.getItem(SESSION_KEY);
-      if (!rawSession) {
+    async function startWardSession(user) {
+      currentUser = user;
+      if (!activeWardId || activeWardId !== '200792') {
         setSyncBadge('offline', 'Sign In Required');
-        showLoginScreen();
-        return;
-      }
-
-      try {
-        const parsed = JSON.parse(rawSession);
-        if (!parsed.token || !parsed.user?.loginId) throw new Error('Invalid session');
-        sessionToken = parsed.token;
-        currentUser = parsed.user;
-      } catch {
-        localStorage.removeItem(SESSION_KEY);
         showLoginScreen();
         return;
       }
 
       hideLoginScreen();
       renderUserAndPresenceUI();
+      setSyncBadge('syncing', 'Syncing...');
 
       const cached = await loadWorkspaceCache();
       if (cached) {
-        applyServerSnapshot(cached);
+        state = { ...state, ...cached };
+        state.settings.geminiApiKey = localStorage.getItem('wardflow_gemini_key') || '';
+        renderApp();
       }
 
-      await connectWardSync();
-    }
-
-    async function sendMutation(payload) {
-      saveWorkspaceCache(state);
-      const clientOpId = uid('op');
-
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ ...payload, clientOpId }));
-        return true;
-      }
-
-      if (payload.type === 'workspace:replace') {
-        showToast('Workspace reset/restore requires an active online connection.', '⚠️');
-        return false;
-      }
-
-      if (sessionToken) {
-        try {
-          const res = await fetch('/api/sync/mutate', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${sessionToken}`
-            },
-            body: JSON.stringify({ ...payload, clientOpId })
+      const wardRef = doc(db, 'wards', activeWardId);
+      const userEmail = (user.email || '').toLowerCase();
+      try {
+        const wardSnap = await getDoc(wardRef);
+        if (!wardSnap.exists()) {
+          await setDoc(wardRef, {
+            id: activeWardId,
+            ownerUid: user.uid,
+            allowedEmails: userEmail ? [userEmail] : [],
+            createdAt: new Date().toISOString()
           });
-          if (res.ok) return true;
-          if (res.status === 401) {
-            await clearClientAuthState();
-            showLoginScreen('Your session expired. Please sign in again.');
-            return false;
-          }
-          const errData = await res.json().catch(() => ({}));
-          showToast(errData.error || 'Could not save change', '⚠️');
-          return false;
-        } catch {
-          // Network offline — fall through to IndexedDB outbox
+          state.allowedEmails = userEmail ? [userEmail] : [];
+          state.wardOwnerEmail = userEmail;
         }
+      } catch (err) {
+        // Non-owner or existing ward where root read is restricted or bootstrap check
       }
 
       try {
-        await enqueueOutboxOp({ clientOpId, payload });
-        setSyncBadge('offline', 'Offline Cache');
+        await setDoc(wardDoc('members', user.uid), {
+          uid: user.uid,
+          email: userEmail,
+          displayName: user.displayName || userEmail || 'Clinician',
+          staffId: activeWardId,
+          joinedAt: new Date().toISOString()
+        }, { merge: true });
+      } catch (err) {
+        handleFirestoreError(err, 'write', `wards/${activeWardId}/members/${user.uid}`);
+        activeWardId = '';
+        localStorage.removeItem(WARD_ID_KEY);
+        setSyncBadge('offline', 'Not Authorized');
+        showLoginScreen('Your Google account is not on this ward\'s authorized email list. Ask the ward owner to add your email in Settings.');
+        return;
+      }
+
+      try {
+        const existingPatients = await getDocs(wardCol('patients'));
+        if (existingPatients.empty) {
+          await seedCloudWorkspace(createInitialData());
+        }
+      } catch (err) {
+        handleFirestoreError(err, 'list', `wards/${activeWardId}/patients`);
+      }
+
+      attachWardListeners();
+      updateConnectedBadge();
+    }
+
+    function attachWardListeners() {
+      unsubscribers.forEach(fn => fn());
+      unsubscribers = [];
+      if (!db || !auth?.currentUser || !activeWardId) return;
+
+      unsubscribers.push(onSnapshot(doc(db, 'wards', activeWardId), (snap) => {
+        if (snap.exists()) {
+          const w = snap.data();
+          state.allowedEmails = Array.isArray(w.allowedEmails) ? w.allowedEmails : [];
+          if (!state.wardOwnerEmail && auth.currentUser?.uid === w.ownerUid) {
+            state.wardOwnerEmail = (auth.currentUser.email || '').toLowerCase();
+          }
+          renderAllowedIds();
+        }
+      }, () => {}));
+
+      unsubscribers.push(onSnapshot(wardCol('patients'), (snap) => {
+        state.patients = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        saveWorkspaceCache(state);
+        renderApp();
+      }, (err) => handleFirestoreError(err, 'list', `wards/${activeWardId}/patients`)));
+
+      unsubscribers.push(onSnapshot(wardCol('logs'), (snap) => {
+        state.logs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        saveWorkspaceCache(state);
+        renderApp();
+      }, (err) => handleFirestoreError(err, 'list', `wards/${activeWardId}/logs`)));
+
+      unsubscribers.push(onSnapshot(wardCol('investigations'), (snap) => {
+        state.investigations = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        saveWorkspaceCache(state);
+        renderApp();
+      }, (err) => handleFirestoreError(err, 'list', `wards/${activeWardId}/investigations`)));
+
+      unsubscribers.push(onSnapshot(wardCol('documents'), (snap) => {
+        state.documents = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        saveWorkspaceCache(state);
+        renderApp();
+      }, (err) => handleFirestoreError(err, 'list', `wards/${activeWardId}/documents`)));
+
+      unsubscribers.push(onSnapshot(wardDoc('settings', 'config'), (snap) => {
+        if (snap.exists()) {
+          const cfg = snap.data();
+          state.settings = {
+            geminiApiKey: localStorage.getItem('wardflow_gemini_key') || '',
+            theme: cfg.theme || ''
+          };
+          if (cfg.theme === 'dark' || cfg.theme === 'light') {
+            applyTheme(cfg.theme === 'dark');
+          }
+          saveWorkspaceCache(state);
+        }
+      }, (err) => handleFirestoreError(err, 'get', `wards/${activeWardId}/settings/config`)));
+
+      unsubscribers.push(onSnapshot(wardCol('members'), (snap) => {
+        activeUsers = snap.docs.map(d => d.data());
+        updateConnectedBadge();
+        renderUserAndPresenceUI();
+      }, (err) => handleFirestoreError(err, 'list', `wards/${activeWardId}/members`)));
+    }
+
+    /** Initializes Firebase App, Auth, Firestore Enterprise, and listeners */
+    async function initCloudSync() {
+      const standaloneUrl = new URL(window.location.href);
+      if (standaloneUrl.hostname === '127.0.0.1') {
+        standaloneUrl.hostname = 'localhost';
+        window.location.replace(standaloneUrl.toString());
+        return;
+      }
+
+      try {
+        const res = await fetch('/firebase-applet-config.json');
+        if (!res.ok) throw new Error('Failed to load Firebase configuration');
+        const firebaseConfig = await res.json();
+
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = firebaseConfig.firestoreDatabaseId
+          ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
+          : getFirestore(app);
+
+        onAuthStateChanged(auth, async (user) => {
+          unsubscribers.forEach(fn => fn());
+          unsubscribers = [];
+          if (!user) {
+            currentUser = null;
+            activeUsers = [];
+            setSyncBadge('offline', 'Sign In Required');
+            showLoginScreen();
+            return;
+          }
+          await startWardSession(user);
+        });
+      } catch (err) {
+        console.error('Initialization error:', err);
+        setSyncBadge('offline', 'Config Error');
+        showLoginScreen('Could not initialize workspace configuration.');
+      }
+    }
+
+    /** Firestore write helpers */
+    async function seedCloudWorkspace(data) {
+      if (!db || !auth?.currentUser || !activeWardId) return false;
+      try {
+        const cols = ['patients', 'logs', 'investigations', 'documents'];
+        for (const colName of cols) {
+          const snap = await getDocs(wardCol(colName));
+          if (!snap.empty) {
+            const delBatch = writeBatch(db);
+            snap.docs.forEach(d => delBatch.delete(d.ref));
+            await delBatch.commit();
+          }
+        }
+        const batch = writeBatch(db);
+        (data.patients || []).forEach(p => {
+          const clean = { ...p, updatedBy: auth.currentUser.uid };
+          delete clean.documents;
+          batch.set(wardDoc('patients', clean.id), clean);
+        });
+        (data.logs || []).forEach(l => batch.set(wardDoc('logs', l.id), { ...l, updatedBy: auth.currentUser.uid }));
+        (data.investigations || []).forEach(i => batch.set(wardDoc('investigations', i.id), { ...i, updatedBy: auth.currentUser.uid }));
+        (data.documents || []).forEach(d => batch.set(wardDoc('documents', d.id), { ...d, updatedBy: auth.currentUser.uid }));
+        batch.set(wardDoc('settings', 'config'), {
+          theme: (data.settings && data.settings.theme) || '',
+          seeded: true
+        });
+        await batch.commit();
         return true;
       } catch (err) {
-        console.error('Failed to queue offline mutation:', err);
-        showToast('Offline storage unavailable — edit may not persist', '⚠️');
+        handleFirestoreError(err, 'write', `wards/${activeWardId}`);
         return false;
       }
     }
 
-    /** Sync write helpers */
-    async function seedCloudWorkspace(data) {
-      return await sendMutation({ type: 'workspace:replace', data });
-    }
-
     async function syncPatient(patientObj) {
-      if (!patientObj) return;
-      const clean = { ...patientObj };
+      if (!db || !auth?.currentUser || !activeWardId || !patientObj) return;
+      const clean = { ...patientObj, updatedBy: auth.currentUser.uid };
       delete clean.documents;
-      await sendMutation({ type: 'upsert', collection: 'patients', item: clean });
+      try {
+        await setDoc(wardDoc('patients', clean.id), clean);
+      } catch (err) {
+        handleFirestoreError(err, 'write', `wards/${activeWardId}/patients/${clean.id}`);
+      }
     }
 
     async function syncLog(logObj) {
-      if (!logObj) return;
-      await sendMutation({ type: 'upsert', collection: 'logs', item: logObj });
+      if (!db || !auth?.currentUser || !activeWardId || !logObj) return;
+      try {
+        await setDoc(wardDoc('logs', logObj.id), { ...logObj, updatedBy: auth.currentUser.uid });
+      } catch (err) {
+        handleFirestoreError(err, 'write', `wards/${activeWardId}/logs/${logObj.id}`);
+      }
     }
 
     async function deleteLogCloud(logId) {
-      if (!logId) return;
-      await sendMutation({ type: 'delete', collection: 'logs', id: logId });
+      if (!db || !auth?.currentUser || !activeWardId || !logId) return;
+      try {
+        await deleteDoc(wardDoc('logs', logId));
+      } catch (err) {
+        handleFirestoreError(err, 'delete', `wards/${activeWardId}/logs/${logId}`);
+      }
     }
 
     async function syncInvestigation(labObj) {
-      if (!labObj) return;
-      await sendMutation({ type: 'upsert', collection: 'investigations', item: labObj });
+      if (!db || !auth?.currentUser || !activeWardId || !labObj) return;
+      try {
+        await setDoc(wardDoc('investigations', labObj.id), { ...labObj, updatedBy: auth.currentUser.uid });
+      } catch (err) {
+        handleFirestoreError(err, 'write', `wards/${activeWardId}/investigations/${labObj.id}`);
+      }
     }
 
     async function deleteInvestigationCloud(labId) {
-      if (!labId) return;
-      await sendMutation({ type: 'delete', collection: 'investigations', id: labId });
+      if (!db || !auth?.currentUser || !activeWardId || !labId) return;
+      try {
+        await deleteDoc(wardDoc('investigations', labId));
+      } catch (err) {
+        handleFirestoreError(err, 'delete', `wards/${activeWardId}/investigations/${labId}`);
+      }
     }
 
     async function syncDocument(docObj) {
-      if (!docObj) return;
-      await sendMutation({ type: 'upsert', collection: 'documents', item: docObj });
+      if (!db || !auth?.currentUser || !activeWardId || !docObj) return;
+      try {
+        await setDoc(wardDoc('documents', docObj.id), { ...docObj, updatedBy: auth.currentUser.uid });
+      } catch (err) {
+        handleFirestoreError(err, 'write', `wards/${activeWardId}/documents/${docObj.id}`);
+      }
     }
 
     async function deleteDocumentCloud(docId) {
-      if (!docId) return;
-      await sendMutation({ type: 'delete', collection: 'documents', id: docId });
+      if (!db || !auth?.currentUser || !activeWardId || !docId) return;
+      try {
+        await deleteDoc(wardDoc('documents', docId));
+      } catch (err) {
+        handleFirestoreError(err, 'delete', `wards/${activeWardId}/documents/${docId}`);
+      }
     }
 
     async function syncSettings() {
-      await sendMutation({
-        type: 'settings:update',
-        settings: {
-          geminiApiKey: (state.settings && state.settings.geminiApiKey) || '',
-          theme: (state.settings && state.settings.theme) || ''
-        }
-      });
+      if (!db || !auth?.currentUser || !activeWardId) return;
+      try {
+        await setDoc(wardDoc('settings', 'config'), {
+          theme: (state.settings && state.settings.theme) || '',
+          seeded: true
+        }, { merge: true });
+      } catch (err) {
+        handleFirestoreError(err, 'write', `wards/${activeWardId}/settings/config`);
+      }
     }
 
     async function addAllowedLoginId() {
       const input = document.getElementById('newAllowedIdInput');
-      const newId = (input?.value || '').trim();
-      if (!newId) return;
-      const current = Array.isArray(state.allowedLoginIds) ? [...state.allowedLoginIds] : ['200792'];
-      if (!current.includes(newId)) {
-        current.push(newId);
-        state.allowedLoginIds = current;
-        renderAllowedIds();
-        await sendMutation({ type: 'auth:updateAllowlist', allowedLoginIds: current });
-        showToast(`Authorized Login ID ${newId}`);
+      const newEmail = (input?.value || '').trim().toLowerCase();
+      if (!newEmail || !db || !activeWardId) return;
+      const current = Array.isArray(state.allowedEmails) ? [...state.allowedEmails] : [];
+      if (!current.includes(newEmail)) {
+        current.push(newEmail);
+        try {
+          await setDoc(doc(db, 'wards', activeWardId), { allowedEmails: current }, { merge: true });
+          state.allowedEmails = current;
+          renderAllowedIds();
+          showToast(`Authorized ${newEmail}`);
+        } catch (err) {
+          handleFirestoreError(err, 'write', `wards/${activeWardId}`);
+        }
       }
       if (input) input.value = '';
     }
 
-    async function removeAllowedLoginId(id) {
-      if (!id || id === '200792') return;
-      const next = (state.allowedLoginIds || ['200792']).filter(x => x !== id);
-      state.allowedLoginIds = next;
-      renderAllowedIds();
-      await sendMutation({ type: 'auth:updateAllowlist', allowedLoginIds: next });
-      showToast(`Removed Login ID ${id}`);
+    async function removeAllowedLoginId(email) {
+      const target = (email || '').trim().toLowerCase();
+      if (!target || target === (state.wardOwnerEmail || '').toLowerCase() || !db || !activeWardId) return;
+      const next = (state.allowedEmails || []).filter(x => x.toLowerCase() !== target);
+      try {
+        await setDoc(doc(db, 'wards', activeWardId), { allowedEmails: next }, { merge: true });
+        state.allowedEmails = next;
+        renderAllowedIds();
+        showToast(`Removed ${target}`);
+      } catch (err) {
+        handleFirestoreError(err, 'write', `wards/${activeWardId}`);
+      }
     }
 
     function initTheme() {
@@ -3083,9 +3050,11 @@ Plan:
 
     function saveGeminiKey() {
       state.settings = state.settings || {};
-      state.settings.geminiApiKey = document.getElementById('geminiKeyInput').value.trim();
-      syncSettings();
-      showToast(state.settings.geminiApiKey ? 'Gemini API key saved!' : 'Gemini API key cleared');
+      const key = document.getElementById('geminiKeyInput').value.trim();
+      state.settings.geminiApiKey = key;
+      if (key) localStorage.setItem('wardflow_gemini_key', key);
+      else localStorage.removeItem('wardflow_gemini_key');
+      showToast(key ? 'Gemini API key saved locally!' : 'Gemini API key cleared');
     }
 
     function exportBackupJSON() {

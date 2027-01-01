@@ -1,0 +1,404 @@
+rules_version = '2';
+
+// ============================================================================
+// Assumed Data Model
+// ============================================================================
+//
+// This security rules file assumes the following Firestore data structures
+// under the shared authorized ward workspace `/wards/{wardId}` (wardId == '200792'):
+//
+// Document: /wards/{wardId}
+// Document ID: wardId ('200792')
+// Fields:
+//   - id: string (required, 1..64 chars, matches {wardId}, immutable)
+//   - ownerUid: string (required, 1..128 chars, must equal auth.uid on create, immutable)
+//   - allowedEmails: list (required, max 50 items) - authorized clinician emails
+//   - createdAt: string (optional, 0..64 chars, immutable once set)
+//
+// Collection: /wards/{wardId}/members/{uid}
+// Document ID: Firebase Auth UID ({uid})
+// Fields:
+//   - uid: string (required, 1..128 chars, must equal {uid} and auth.uid, immutable)
+//   - staffId: string (required, 1..64 chars) - authorized ward/staff login ID
+//   - email: string (optional, 0..320 chars, valid email if non-empty)
+//   - displayName: string (optional, 0..100 chars)
+//   - joinedAt: string (optional, 0..64 chars)
+//
+// Collection: /wards/{wardId}/patients/{patientId}
+// Document ID: patientId (matches data.id)
+// Fields:
+//   - id: string (required, 1..100 chars, matches {patientId}, immutable)
+//   - name: string (required, 1..120 chars)
+//   - ward: string (required, 1..32 chars)
+//   - status: string (required, 1..32 chars)
+//   - avatarColor: string (optional, 0..32 chars)
+//   - diagnosis: string (optional, 0..1000 chars)
+//   - pastHistory: string (optional, 0..2000 chars)
+//   - activeMeds: string (optional, 0..2000 chars)
+//   - updatedBy: string (optional, 1..128 chars, must equal auth.uid)
+//
+// Collection: /wards/{wardId}/logs/{logId}
+// Document ID: logId (matches data.id)
+// Fields:
+//   - id: string (required, 1..100 chars, matches {logId}, immutable)
+//   - patientId: string (required, 1..100 chars, immutable)
+//   - date: string (required, 1..20 chars)
+//   - complaints: list (optional, max 50 items)
+//   - vitals: string (optional, 0..500 chars)
+//   - exam: string (optional, 0..1000 chars)
+//   - changesToday: string (optional, 0..1000 chars)
+//   - opinions: list (optional, max 50 items)
+//   - plan: string (optional, 0..2000 chars)
+//   - updatedBy: string (optional, 1..128 chars, must equal auth.uid)
+//
+// Collection: /wards/{wardId}/investigations/{labId}
+// Document ID: labId (matches data.id)
+// Fields:
+//   - id: string (required, 1..100 chars, matches {labId}, immutable)
+//   - patientId: string (required, 1..100 chars, immutable)
+//   - date: string (required, 1..20 chars)
+//   - test: string (required, 1..200 chars)
+//   - status: string (required, 1..32 chars)
+//   - result: string (optional, 0..1000 chars)
+//   - reportImage: string | null (optional, 0..900000 chars)
+//   - updatedBy: string (optional, 1..128 chars, must equal auth.uid)
+//
+// Collection: /wards/{wardId}/documents/{docId}
+// Document ID: docId (matches data.id)
+// Fields:
+//   - id: string (required, 1..100 chars, matches {docId}, immutable)
+//   - patientId: string (required, 1..100 chars, immutable)
+//   - title: string (optional, 0..200 chars)
+//   - documentType: string (optional, 0..64 chars)
+//   - date: string (optional, 0..32 chars)
+//   - dataUrl: string | null (optional, 0..900000 chars)
+//   - updatedBy: string (optional, 1..128 chars, must equal auth.uid)
+//
+// Collection: /wards/{wardId}/settings/{settingId}
+// Document ID: settingId (e.g. 'config')
+// Fields:
+//   - theme: string (optional, 0..16 chars)
+//   - seeded: bool (optional)
+//
+// ============================================================================
+// Access Matrix
+// ============================================================================
+//
+// | Path                                | Read                                      | Create                                      | Update                                      | Delete         |
+// |-------------------------------------|-------------------------------------------|---------------------------------------------|---------------------------------------------|----------------|
+// | /wards/{wardId}                     | get: owner, member, or verified allowlist | Verified owner, wardId=='200792', valid     | Owner only, immutable id/ownerUid, valid    | Denied         |
+// |                                     | list: Denied                              |                                             |                                             |                |
+// | /wards/{wardId}/members/{uid}       | Ward Member                               | Owner of {uid} + verified + owner/allowlist | Owner of {uid} + Ward Member + valid        | Ward Owner     |
+// | /wards/{wardId}/patients/{id}       | Ward Member                               | Ward Member + Valid Schema                  | Ward Member + Valid Schema                  | Ward Member    |
+// | /wards/{wardId}/logs/{id}           | Ward Member                               | Ward Member + Valid Schema                  | Ward Member + Valid Schema                  | Ward Member    |
+// | /wards/{wardId}/investigations/{id} | Ward Member                               | Ward Member + Valid Schema                  | Ward Member + Valid Schema                  | Ward Member    |
+// | /wards/{wardId}/documents/{id}      | Ward Member                               | Ward Member + Valid Schema                  | Ward Member + Valid Schema                  | Ward Member    |
+// | /wards/{wardId}/settings/{id}       | Ward Member                               | Ward Member + Valid Schema                  | Ward Member + Valid Schema                  | Denied         |
+// | All other paths                     | Denied                                    | Denied                                      | Denied                                      | Denied         |
+//
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ========================================================================
+    // Helper Functions
+    // ========================================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isWardMember(wardId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/wards/$(wardId)/members/$(request.auth.uid)) &&
+        (get(/databases/$(database)/documents/wards/$(wardId)).data.ownerUid == request.auth.uid ||
+         (request.auth.token.email_verified == true &&
+          request.auth.token.email in get(/databases/$(database)/documents/wards/$(wardId)).data.allowedEmails));
+    }
+
+    function isWardOwner(wardId) {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/wards/$(wardId)).data.ownerUid == request.auth.uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalNullableString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$");
+    }
+
+    function isValidOptionalEmail(field, maxLen) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() <= maxLen &&
+         (request.resource.data[field].size() == 0 || isValidEmail(request.resource.data[field])));
+    }
+
+    function isValidOptionalList(field, maxSize) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is list &&
+         request.resource.data[field].size() <= maxSize);
+    }
+
+    function isValidOptionalBool(field) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] is bool;
+    }
+
+    function isValidOptionalUpdatedBy() {
+      return !('updatedBy' in request.resource.data) ||
+        (request.resource.data.updatedBy is string &&
+         request.resource.data.updatedBy.size() > 0 &&
+         request.resource.data.updatedBy.size() <= 128 &&
+         request.resource.data.updatedBy == request.auth.uid);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ========================================================================
+    // Domain Validators
+    // ========================================================================
+
+    function isValidWardWorkspace(data) {
+      return hasRequiredFields(['id', 'ownerUid', 'allowedEmails']) &&
+        hasOnlyAllowedFields(['id', 'ownerUid', 'allowedEmails', 'createdAt']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 64 &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.allowedEmails is list && data.allowedEmails.size() <= 50 &&
+        isValidOptionalString('createdAt', 0, 64);
+    }
+
+    function isValidWardMember(data, uid) {
+      return hasRequiredFields(['uid', 'staffId']) &&
+        hasOnlyAllowedFields(['uid', 'email', 'displayName', 'staffId', 'joinedAt']) &&
+        validStringLength('uid', 1, 128) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        validStringLength('staffId', 1, 64) &&
+        isValidOptionalEmail('email', 320) &&
+        isValidOptionalString('displayName', 0, 100) &&
+        isValidOptionalString('joinedAt', 0, 64);
+    }
+
+    function isValidPatient(data, patientId) {
+      return hasRequiredFields(['id', 'name', 'ward', 'status']) &&
+        hasOnlyAllowedFields([
+          'id', 'name', 'ward', 'status',
+          'avatarColor', 'diagnosis', 'pastHistory', 'activeMeds', 'updatedBy'
+        ]) &&
+        validStringLength('id', 1, 100) &&
+        data.id == patientId &&
+        validStringLength('name', 1, 120) &&
+        validStringLength('ward', 1, 32) &&
+        validStringLength('status', 1, 32) &&
+        isValidOptionalString('avatarColor', 0, 32) &&
+        isValidOptionalString('diagnosis', 0, 1000) &&
+        isValidOptionalString('pastHistory', 0, 2000) &&
+        isValidOptionalString('activeMeds', 0, 2000) &&
+        isValidOptionalUpdatedBy();
+    }
+
+    function isValidDailyLog(data, logId) {
+      return hasRequiredFields(['id', 'patientId', 'date']) &&
+        hasOnlyAllowedFields([
+          'id', 'patientId', 'date', 'complaints', 'vitals',
+          'exam', 'changesToday', 'opinions', 'plan', 'updatedBy'
+        ]) &&
+        validStringLength('id', 1, 100) &&
+        data.id == logId &&
+        validStringLength('patientId', 1, 100) &&
+        validStringLength('date', 1, 20) &&
+        isValidOptionalList('complaints', 50) &&
+        isValidOptionalString('vitals', 0, 500) &&
+        isValidOptionalString('exam', 0, 1000) &&
+        isValidOptionalString('changesToday', 0, 1000) &&
+        isValidOptionalList('opinions', 50) &&
+        isValidOptionalString('plan', 0, 2000) &&
+        isValidOptionalUpdatedBy();
+    }
+
+    function isValidInvestigation(data, labId) {
+      return hasRequiredFields(['id', 'patientId', 'date', 'test', 'status']) &&
+        hasOnlyAllowedFields([
+          'id', 'patientId', 'date', 'test', 'status',
+          'result', 'reportImage', 'updatedBy'
+        ]) &&
+        validStringLength('id', 1, 100) &&
+        data.id == labId &&
+        validStringLength('patientId', 1, 100) &&
+        validStringLength('date', 1, 20) &&
+        validStringLength('test', 1, 200) &&
+        validStringLength('status', 1, 32) &&
+        isValidOptionalString('result', 0, 1000) &&
+        isValidOptionalNullableString('reportImage', 0, 900000) &&
+        isValidOptionalUpdatedBy();
+    }
+
+    function isValidClinicalDocument(data, docId) {
+      return hasRequiredFields(['id', 'patientId']) &&
+        hasOnlyAllowedFields([
+          'id', 'patientId', 'title', 'documentType',
+          'date', 'dataUrl', 'updatedBy'
+        ]) &&
+        validStringLength('id', 1, 100) &&
+        data.id == docId &&
+        validStringLength('patientId', 1, 100) &&
+        isValidOptionalString('title', 0, 200) &&
+        isValidOptionalString('documentType', 0, 64) &&
+        isValidOptionalString('date', 0, 32) &&
+        isValidOptionalNullableString('dataUrl', 0, 900000) &&
+        isValidOptionalUpdatedBy();
+    }
+
+    function isValidWardSettings(data) {
+      return data.keys().hasOnly(['theme', 'seeded']) &&
+        isValidOptionalString('theme', 0, 16) &&
+        isValidOptionalBool('seeded');
+    }
+
+    // ========================================================================
+    // Collection Rules
+    // ========================================================================
+
+    match /wards/{wardId} {
+      allow get: if isAuthenticated() && (
+        (resource == null && wardId == '200792') ||
+        (resource != null && (
+          resource.data.ownerUid == request.auth.uid ||
+          isWardMember(wardId) ||
+          (request.auth.token.email_verified == true &&
+           request.auth.token.email in resource.data.allowedEmails)
+        ))
+      );
+      allow list: if false;
+      allow create: if isAuthenticated() &&
+        request.auth.token.email_verified == true &&
+        wardId == '200792' &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.id == wardId &&
+        isValidWardWorkspace(request.resource.data);
+      allow update: if isAuthenticated() &&
+        resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.ownerUid == resource.data.ownerUid &&
+        request.resource.data.id == resource.data.id &&
+        (!('createdAt' in resource.data) ||
+         request.resource.data.createdAt == resource.data.createdAt) &&
+        isValidWardWorkspace(request.resource.data);
+      allow delete: if false;
+
+      match /members/{uid} {
+        allow read: if isWardMember(wardId);
+        allow create: if isOwner(uid) &&
+          request.auth.token.email_verified == true &&
+          (get(/databases/$(database)/documents/wards/$(wardId)).data.ownerUid == request.auth.uid ||
+           request.auth.token.email in get(/databases/$(database)/documents/wards/$(wardId)).data.allowedEmails) &&
+          uidUnchanged() &&
+          isValidWardMember(request.resource.data, uid);
+        allow update: if isOwner(uid) &&
+          isWardMember(wardId) &&
+          uidNotModified() &&
+          isValidWardMember(request.resource.data, uid);
+        allow delete: if isWardOwner(wardId);
+      }
+
+      match /patients/{patientId} {
+        allow read: if isWardMember(wardId);
+        allow create: if isWardMember(wardId) &&
+          isValidPatient(request.resource.data, patientId);
+        allow update: if isWardMember(wardId) &&
+          areImmutableFieldsUnchanged(['id']) &&
+          isValidPatient(request.resource.data, patientId);
+        allow delete: if isWardMember(wardId);
+      }
+
+      match /logs/{logId} {
+        allow read: if isWardMember(wardId);
+        allow create: if isWardMember(wardId) &&
+          isValidDailyLog(request.resource.data, logId);
+        allow update: if isWardMember(wardId) &&
+          areImmutableFieldsUnchanged(['id', 'patientId']) &&
+          isValidDailyLog(request.resource.data, logId);
+        allow delete: if isWardMember(wardId);
+      }
+
+      match /investigations/{labId} {
+        allow read: if isWardMember(wardId);
+        allow create: if isWardMember(wardId) &&
+          isValidInvestigation(request.resource.data, labId);
+        allow update: if isWardMember(wardId) &&
+          areImmutableFieldsUnchanged(['id', 'patientId']) &&
+          isValidInvestigation(request.resource.data, labId);
+        allow delete: if isWardMember(wardId);
+      }
+
+      match /documents/{docId} {
+        allow read: if isWardMember(wardId);
+        allow create: if isWardMember(wardId) &&
+          isValidClinicalDocument(request.resource.data, docId);
+        allow update: if isWardMember(wardId) &&
+          areImmutableFieldsUnchanged(['id', 'patientId']) &&
+          isValidClinicalDocument(request.resource.data, docId);
+        allow delete: if isWardMember(wardId);
+      }
+
+      match /settings/{settingId} {
+        allow read: if isWardMember(wardId);
+        allow create: if isWardMember(wardId) &&
+          isValidWardSettings(request.resource.data);
+        allow update: if isWardMember(wardId) &&
+          isValidWardSettings(request.resource.data);
+        allow delete: if false;
+      }
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

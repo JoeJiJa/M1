@@ -1,0 +1,134 @@
+{
+  "entities": {
+    "WardWorkspace": {
+      "title": "Ward Workspace",
+      "description": "Shared ward root document with owner and authorized clinician emails",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "allowedEmails": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "ownerUid", "allowedEmails"]
+    },
+    "WardMember": {
+      "title": "Ward Member",
+      "description": "Authorized clinician linked to a ward workspace",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 320 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "staffId": { "type": "string", "maxLength": 64 },
+        "joinedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "staffId"]
+    },
+    "Patient": {
+      "title": "Patient",
+      "description": "Admitted or discharged ward patient record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 100 },
+        "name": { "type": "string", "maxLength": 120 },
+        "ward": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "maxLength": 32 },
+        "avatarColor": { "type": "string", "maxLength": 32 },
+        "diagnosis": { "type": "string", "maxLength": 1000 },
+        "pastHistory": { "type": "string", "maxLength": 2000 },
+        "activeMeds": { "type": "string", "maxLength": 2000 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "name", "ward", "status"]
+    },
+    "DailyLog": {
+      "title": "Daily Round Log",
+      "description": "Daily clinical round note for a patient",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 100 },
+        "patientId": { "type": "string", "maxLength": 100 },
+        "date": { "type": "string", "maxLength": 20 },
+        "complaints": { "type": "array", "items": { "type": "string" } },
+        "vitals": { "type": "string", "maxLength": 500 },
+        "exam": { "type": "string", "maxLength": 1000 },
+        "changesToday": { "type": "string", "maxLength": 1000 },
+        "opinions": { "type": "array", "items": { "type": "string" } },
+        "plan": { "type": "string", "maxLength": 2000 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "patientId", "date"]
+    },
+    "Investigation": {
+      "title": "Lab Investigation",
+      "description": "Ordered or reported lab investigation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 100 },
+        "patientId": { "type": "string", "maxLength": 100 },
+        "date": { "type": "string", "maxLength": 20 },
+        "test": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "maxLength": 32 },
+        "result": { "type": "string", "maxLength": 1000 },
+        "reportImage": { "type": "string", "maxLength": 900000 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "patientId", "date", "test", "status"]
+    },
+    "ClinicalDocument": {
+      "title": "Clinical Document",
+      "description": "Scanned clinical photo or report attached to a patient",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 100 },
+        "patientId": { "type": "string", "maxLength": 100 },
+        "title": { "type": "string", "maxLength": 200 },
+        "documentType": { "type": "string", "maxLength": 64 },
+        "date": { "type": "string", "maxLength": 32 },
+        "dataUrl": { "type": "string", "maxLength": 900000 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "patientId"]
+    },
+    "WardSettings": {
+      "title": "Ward Settings",
+      "description": "Shared ward UI settings",
+      "type": "object",
+      "properties": {
+        "theme": { "type": "string", "maxLength": 16 },
+        "seeded": { "type": "boolean" }
+      }
+    }
+  },
+  "firestore": {
+    "/wards/{wardId}": {
+      "schema": "WardWorkspace",
+      "description": "Ward root document with ownerUid and allowedEmails"
+    },
+    "/wards/{wardId}/members/{uid}": {
+      "schema": "WardMember",
+      "description": "Clinicians authorized to access this ward"
+    },
+    "/wards/{wardId}/patients/{patientId}": {
+      "schema": "Patient",
+      "description": "Patients in this ward"
+    },
+    "/wards/{wardId}/logs/{logId}": {
+      "schema": "DailyLog",
+      "description": "Daily clinical round logs in this ward"
+    },
+    "/wards/{wardId}/investigations/{labId}": {
+      "schema": "Investigation",
+      "description": "Lab investigations in this ward"
+    },
+    "/wards/{wardId}/documents/{docId}": {
+      "schema": "ClinicalDocument",
+      "description": "Scanned clinical documents in this ward"
+    },
+    "/wards/{wardId}/settings/{settingId}": {
+      "schema": "WardSettings",
+      "description": "Ward-level settings"
+    }
+  }
+}
