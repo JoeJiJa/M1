@@ -83,6 +83,19 @@ export async function createAppServer({
     broadcast({ type: 'presence:update', activeUsers: getActiveUsers() });
   }
 
+  function revokeDisallowedSessions() {
+    for (const [token, session] of sessions.entries()) {
+      if (!store.isLoginAllowed(session.loginId)) {
+        sessions.delete(token);
+      }
+    }
+    for (const ws of wsClients) {
+      if (!ws.user || !store.isLoginAllowed(ws.user.loginId) || !sessions.has(ws.sessionToken)) {
+        ws.close(4001, 'Access revoked');
+      }
+    }
+  }
+
   async function applyMutation(msg, actorUser) {
     if (!msg || typeof msg !== 'object') {
       throw Object.assign(new Error('Invalid mutation payload'), { code: 'INVALID_PAYLOAD' });
@@ -134,6 +147,7 @@ export async function createAppServer({
 
     if (msg.type === 'auth:updateAllowlist') {
       const { version, allowedLoginIds } = await store.updateAllowlist(msg.allowedLoginIds);
+      revokeDisallowedSessions();
       return {
         version,
         patch: {
@@ -154,6 +168,7 @@ export async function createAppServer({
         );
       }
       const { version, snapshot } = await store.replaceWorkspace(msg.data);
+      revokeDisallowedSessions();
       return {
         version,
         patch: {
@@ -288,6 +303,10 @@ export async function createAppServer({
     broadcastPresence();
 
     ws.on('message', async (raw) => {
+      if (!sessions.has(ws.sessionToken) || !store.isLoginAllowed(ws.user?.loginId)) {
+        ws.close(4001, 'Unauthorized');
+        return;
+      }
       let msg;
       try {
         msg = JSON.parse(raw.toString('utf8'));

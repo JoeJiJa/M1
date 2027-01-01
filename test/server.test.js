@@ -171,4 +171,130 @@ describe('M1 WardFlow Sync Server', () => {
     wsA.close();
     wsB.close();
   });
+
+  it('rejects unauthenticated /api/sync/mutate (401) and WS /ws (4001), and invalidates session on /api/logout', async () => {
+    const mutRes = await fetch(`${baseUrl}/api/sync/mutate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'delete', collection: 'logs', id: 'log_1' })
+    });
+    assert.equal(mutRes.status, 401);
+
+    const badWs = new WebSocket(`${wsUrl}?token=invalid-token`);
+    const closeCode = await new Promise((resolve) => {
+      badWs.on('close', (code) => resolve(code));
+    });
+    assert.equal(closeCode, 4001);
+
+    const loginRes = await fetch(`${baseUrl}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ loginId: '200792' })
+    });
+    const { token } = await loginRes.json();
+
+    const ws = new WebSocket(`${wsUrl}?token=${encodeURIComponent(token)}`);
+    await waitForMessage(ws, m => m.type === 'sync:snapshot');
+    const wsClosedOnLogout = new Promise((resolve) => ws.on('close', (code) => resolve(code)));
+
+    const logoutRes = await fetch(`${baseUrl}/api/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    assert.equal(logoutRes.status, 200);
+    assert.equal(await wsClosedOnLogout, 4001);
+
+    const afterLogout = await fetch(`${baseUrl}/api/sync`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    assert.equal(afterLogout.status, 401);
+  });
+
+  it('supports >5 MB base64 document upload and persists across server restart', async () => {
+    const dataFile = path.join(tmpDir, 'large-wardflow.json');
+    await app.stop();
+    app = await createAppServer({ dataFile, port: 0 });
+    let addr = await app.start();
+    let largeBase = `http://127.0.0.1:${addr.port}`;
+
+    const loginRes = await fetch(`${largeBase}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ loginId: '200792' })
+    });
+    const { token } = await loginRes.json();
+
+    const largeDataUrl = 'data:image/jpeg;base64,' + 'A'.repeat(6 * 1024 * 1024);
+    const mutRes = await fetch(`${largeBase}/api/sync/mutate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        type: 'upsert',
+        collection: 'documents',
+        item: { id: 'doc_big', patientId: 'p_1', title: 'Big Scan', dataUrl: largeDataUrl }
+      })
+    });
+    assert.equal(mutRes.status, 200);
+
+    await app.stop();
+    app = await createAppServer({ dataFile, port: 0 });
+    addr = await app.start();
+    largeBase = `http://127.0.0.1:${addr.port}`;
+
+    const login2 = await fetch(`${largeBase}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ loginId: '200792' })
+    });
+    const { token: token2 } = await login2.json();
+    const sync2 = await fetch(`${largeBase}/api/sync`, {
+      headers: { Authorization: `Bearer ${token2}` }
+    });
+    const snap2 = await sync2.json();
+    const savedDoc = snap2.documents.find(d => d.id === 'doc_big');
+    assert.ok(savedDoc);
+    assert.equal(savedDoc.dataUrl.length, largeDataUrl.length);
+  });
+
+  it('revokes active session and WS when a Login ID is removed from allowlist', async () => {
+    const resA = await fetch(`${baseUrl}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ loginId: '200792' })
+    });
+    const { token: tokenA } = await resA.json();
+
+    // Add 200795, log them in, then remove 200795
+    await fetch(`${baseUrl}/api/sync/mutate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ type: 'auth:updateAllowlist', allowedLoginIds: ['200792', '200795'] })
+    });
+
+    const resB = await fetch(`${baseUrl}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ loginId: '200795' })
+    });
+    const { token: tokenB } = await resB.json();
+
+    const wsB = new WebSocket(`${wsUrl}?token=${encodeURIComponent(tokenB)}`);
+    await waitForMessage(wsB, m => m.type === 'sync:snapshot');
+    const wsBClosed = new Promise((resolve) => wsB.on('close', (code) => resolve(code)));
+
+    await fetch(`${baseUrl}/api/sync/mutate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ type: 'auth:updateAllowlist', allowedLoginIds: ['200792'] })
+    });
+
+    assert.equal(await wsBClosed, 4001);
+    const syncB = await fetch(`${baseUrl}/api/sync`, {
+      headers: { Authorization: `Bearer ${tokenB}` }
+    });
+    assert.equal(syncB.status, 401);
+  });
 });

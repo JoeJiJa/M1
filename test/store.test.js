@@ -68,7 +68,29 @@ describe('WorkspaceStore', () => {
 
     const { allowedLoginIds } = await store.updateAllowlist(['200795']);
     assert.equal(allowedLoginIds.includes('200792'), true);
+    assert.equal(allowedLoginIds.includes('200793'), true);
+    assert.equal(allowedLoginIds.includes('200794'), true);
     assert.equal(allowedLoginIds.includes('200795'), true);
     assert.equal(store.isLoginAllowed('200795'), true);
+  });
+
+  it('recovers write queue after a transient _persist failure', async () => {
+    const store = new WorkspaceStore({ filePath: dataFile });
+    await store.init();
+
+    // Inject a rejected write into _writeChain to simulate transient disk failure
+    store._writeChain = store._writeChain.then(() => {
+      throw new Error('Simulated disk error');
+    });
+    await assert.rejects(() => store._writeChain, /Simulated disk error/);
+
+    // Subsequent upsert must succeed rather than staying poisoned
+    const { version } = await store.upsert('patients', {
+      id: 'p_recover',
+      name: 'Recovered',
+      ward: 'MMW',
+      status: 'Admitted'
+    });
+    assert.equal(version, 2);
   });
 });

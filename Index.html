@@ -1001,7 +1001,7 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
     // =========================================================================
     const SESSION_KEY = 'wardflow_session';
     const IDB_NAME = 'wardflow-cache';
-    const IDB_VERSION = 1;
+    const IDB_VERSION = 2;
 
     let currentUser = null;
     let sessionToken = '';
@@ -1015,6 +1015,7 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
     let state = {
       settings: { geminiApiKey: '', theme: '' },
       allowedLoginIds: ['200792'],
+      lockedLoginIds: ['200792'],
       patients: [],
       logs: [],
       investigations: [],
@@ -1035,7 +1036,9 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
         req.onupgradeneeded = () => {
           const db = req.result;
           if (!db.objectStoreNames.contains('workspace')) db.createObjectStore('workspace');
-          if (!db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox', { keyPath: 'clientOpId' });
+          if (db.objectStoreNames.contains('outbox')) db.deleteObjectStore('outbox');
+          const outboxStore = db.createObjectStore('outbox', { keyPath: 'seq', autoIncrement: true });
+          outboxStore.createIndex('byClientOpId', 'clientOpId', { unique: true });
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
@@ -1070,18 +1073,29 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
       }
     }
 
-    async function enqueueOutboxOp(op) {
+    async function clearWorkspaceCacheAndOutbox() {
       try {
         const db = await openCacheDB();
         await new Promise((resolve, reject) => {
-          const tx = db.transaction('outbox', 'readwrite');
-          tx.objectStore('outbox').put(op);
+          const tx = db.transaction(['workspace', 'outbox'], 'readwrite');
+          tx.objectStore('workspace').clear();
+          tx.objectStore('outbox').clear();
           tx.oncomplete = () => resolve();
           tx.onerror = () => reject(tx.error);
         });
       } catch (err) {
-        console.warn('IndexedDB outbox enqueue failed:', err);
+        console.warn('IndexedDB clear skipped:', err);
       }
+    }
+
+    async function enqueueOutboxOp(op) {
+      const db = await openCacheDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('outbox', 'readwrite');
+        tx.objectStore('outbox').add(op);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
     }
 
     async function removeOutboxOp(clientOpId) {
@@ -1090,7 +1104,12 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
         const db = await openCacheDB();
         await new Promise((resolve, reject) => {
           const tx = db.transaction('outbox', 'readwrite');
-          tx.objectStore('outbox').delete(clientOpId);
+          const store = tx.objectStore('outbox');
+          const idx = store.index('byClientOpId');
+          const req = idx.getKey(clientOpId);
+          req.onsuccess = () => {
+            if (req.result !== undefined) store.delete(req.result);
+          };
           tx.oncomplete = () => resolve();
           tx.onerror = () => reject(tx.error);
         });
@@ -1190,17 +1209,28 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
       const listEl = document.getElementById('allowedIdsList');
       if (!listEl) return;
       const ids = Array.isArray(state.allowedLoginIds) ? state.allowedLoginIds : ['200792'];
+      const locked = new Set(Array.isArray(state.lockedLoginIds) ? state.lockedLoginIds : ['200792']);
+      locked.add('200792');
+
       listEl.innerHTML = ids.map(id => {
-        const isDefault = id === '200792';
+        const isLocked = locked.has(id);
         return `
           <span class="inline-flex items-center gap-1.5 text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
             ${escapeHtml(id)}
-            ${isDefault
-              ? '<span class="text-[10px] font-sans text-indigo-600 dark:text-indigo-400 font-bold">primary</span>'
-              : `<button onclick="removeAllowedLoginId('${escapeAttr(id)}')" class="text-slate-400 hover:text-rose-500 ml-0.5" title="Remove ID">✕</button>`}
+            ${isLocked
+              ? `<span class="text-[10px] font-sans text-indigo-600 dark:text-indigo-400 font-bold">${id === '200792' ? 'primary' : 'env'}</span>`
+              : `<button type="button" data-remove-id="${escapeAttr(id)}" class="text-slate-400 hover:text-rose-500 ml-0.5" title="Remove ID">✕</button>`}
           </span>
         `;
       }).join('');
+
+      if (!listEl.dataset.bound) {
+        listEl.dataset.bound = '1';
+        listEl.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-remove-id]');
+          if (btn) removeAllowedLoginId(btn.getAttribute('data-remove-id'));
+        });
+      }
     }
 
     function showLoginScreen(errorMessage = '') {
@@ -1281,6 +1311,26 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
       }
     }
 
+    async function clearClientAuthState() {
+      sessionToken = '';
+      currentUser = null;
+      activeUsers = [];
+      localStorage.removeItem(SESSION_KEY);
+      state = {
+        settings: { geminiApiKey: '', theme: '' },
+        allowedLoginIds: ['200792'],
+        lockedLoginIds: ['200792'],
+        patients: [],
+        logs: [],
+        investigations: [],
+        documents: []
+      };
+      if (typeof closePatientProfile === 'function') closePatientProfile();
+      await clearWorkspaceCacheAndOutbox();
+      renderUserAndPresenceUI();
+      renderApp();
+    }
+
     async function handleLogout() {
       intentionalDisconnect = true;
       clearTimeout(wsReconnectTimer);
@@ -1294,12 +1344,8 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
           headers: { Authorization: `Bearer ${sessionToken}` }
         }).catch(() => {});
       }
-      sessionToken = '';
-      currentUser = null;
-      activeUsers = [];
-      localStorage.removeItem(SESSION_KEY);
       closeModal('settingsModal');
-      renderUserAndPresenceUI();
+      await clearClientAuthState();
       setSyncBadge('offline', 'Signed Out');
       showLoginScreen();
     }
@@ -1309,6 +1355,7 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
       state = {
         settings: snapshot.settings || { geminiApiKey: '', theme: '' },
         allowedLoginIds: Array.isArray(snapshot.allowedLoginIds) ? snapshot.allowedLoginIds : ['200792'],
+        lockedLoginIds: Array.isArray(snapshot.lockedLoginIds) ? snapshot.lockedLoginIds : ['200792'],
         patients: Array.isArray(snapshot.patients) ? snapshot.patients : [],
         logs: Array.isArray(snapshot.logs) ? snapshot.logs : [],
         investigations: Array.isArray(snapshot.investigations) ? snapshot.investigations : [],
@@ -1348,29 +1395,43 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
     async function flushOutbox() {
       if (!ws || ws.readyState !== WebSocket.OPEN) return;
       const ops = await getOutboxOps();
+      let reapplied = false;
       for (const op of ops) {
         if (!op || !op.payload || op.payload.type === 'workspace:replace') {
           await removeOutboxOp(op?.clientOpId);
           continue;
         }
+        applyServerPatch({ action: op.payload.type, ...op.payload });
+        reapplied = true;
         ws.send(JSON.stringify({ ...op.payload, clientOpId: op.clientOpId }));
+      }
+      if (reapplied) {
+        saveWorkspaceCache(state);
+        renderApp();
       }
     }
 
     function connectWebSocket() {
       if (!sessionToken) return;
       clearTimeout(wsReconnectTimer);
+      if (ws) {
+        const prev = ws;
+        ws = null;
+        prev.close(1000, 'Reconnecting');
+      }
       intentionalDisconnect = false;
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
       const socket = new WebSocket(`${proto}//${location.host}/ws?token=${encodeURIComponent(sessionToken)}`);
       ws = socket;
 
       socket.onopen = () => {
+        if (ws !== socket) return;
         wsReconnectDelay = 1000;
         updateConnectedBadge();
       };
 
       socket.onmessage = async (event) => {
+        if (ws !== socket) return;
         let msg;
         try {
           msg = JSON.parse(event.data);
@@ -1401,14 +1462,13 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
         }
       };
 
-      socket.onclose = (event) => {
-        if (ws === socket) ws = null;
+      socket.onclose = async (event) => {
+        if (ws !== socket) return;
+        ws = null;
         if (intentionalDisconnect) return;
         if (event.code === 4001) {
-          sessionToken = '';
-          currentUser = null;
-          localStorage.removeItem(SESSION_KEY);
-          showLoginScreen('Your session expired. Please sign in again.');
+          await clearClientAuthState();
+          showLoginScreen('Your session expired or was revoked. Please sign in again.');
           setSyncBadge('offline', 'Session Expired');
           return;
         }
@@ -1427,9 +1487,7 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
           headers: { Authorization: `Bearer ${sessionToken}` }
         });
         if (res.status === 401) {
-          sessionToken = '';
-          currentUser = null;
-          localStorage.removeItem(SESSION_KEY);
+          await clearClientAuthState();
           showLoginScreen('Please sign in to access the ward workspace.');
           setSyncBadge('offline', 'Sign In Required');
           return;
@@ -1438,6 +1496,8 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
           const snapshot = await res.json();
           activeUsers = Array.isArray(snapshot.activeUsers) ? snapshot.activeUsers : [];
           applyServerSnapshot(snapshot);
+        } else {
+          setSyncBadge('offline', 'Offline Cache');
         }
       } catch {
         setSyncBadge('offline', 'Offline Cache');
@@ -1512,14 +1572,28 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
             body: JSON.stringify({ ...payload, clientOpId })
           });
           if (res.ok) return true;
+          if (res.status === 401) {
+            await clearClientAuthState();
+            showLoginScreen('Your session expired. Please sign in again.');
+            return false;
+          }
+          const errData = await res.json().catch(() => ({}));
+          showToast(errData.error || 'Could not save change', '⚠️');
+          return false;
         } catch {
-          // Fall through to offline queue
+          // Network offline — fall through to IndexedDB outbox
         }
       }
 
-      await enqueueOutboxOp({ clientOpId, payload });
-      setSyncBadge('offline', 'Offline Cache');
-      return true;
+      try {
+        await enqueueOutboxOp({ clientOpId, payload });
+        setSyncBadge('offline', 'Offline Cache');
+        return true;
+      } catch (err) {
+        console.error('Failed to queue offline mutation:', err);
+        showToast('Offline storage unavailable — edit may not persist', '⚠️');
+        return false;
+      }
     }
 
     /** Sync write helpers */
