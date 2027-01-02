@@ -274,8 +274,13 @@
         </div>
       </div>
 
-      <!-- Daily Logs Table Card -->
-      <div class="bg-white dark:bg-slate-900/90 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft overflow-hidden">
+      <!-- Mobile Card List (visible < md) -->
+      <div id="dailyLogsMobileCards" class="md:hidden space-y-3.5">
+        <!-- Cards rendered via JS -->
+      </div>
+
+      <!-- Desktop Daily Logs Table Card (visible >= md) -->
+      <div class="hidden md:block bg-white dark:bg-slate-900/90 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse min-w-[940px]">
             <thead>
@@ -295,16 +300,17 @@
             </tbody>
           </table>
         </div>
-        <div id="dailyEmptyState" class="hidden py-16 px-6 text-center">
-          <div class="w-14 h-14 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-3.5">
-            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-          </div>
-          <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">No logs recorded for this date yet</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-sm mx-auto leading-relaxed">Click <strong>Paste Daily Note</strong> to import your WhatsApp ward list automatically, or add a single patient row.</p>
-          <button onclick="openImporterModal()" class="mt-5 text-xs font-semibold px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-md shadow-indigo-500/20 transition">
-            + Paste Ward Note for This Date
-          </button>
+      </div>
+
+      <div id="dailyEmptyState" class="hidden bg-white dark:bg-slate-900/90 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft py-16 px-6 text-center">
+        <div class="w-14 h-14 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-3.5">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
         </div>
+        <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">No logs recorded for this date yet</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-sm mx-auto leading-relaxed">Click <strong>Paste Daily Note</strong> to import your WhatsApp ward list automatically, or add a single patient row.</p>
+        <button onclick="openImporterModal()" class="mt-5 text-xs font-semibold px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-md shadow-indigo-500/20 transition">
+          + Paste Ward Note for This Date
+        </button>
       </div>
     </section>
 
@@ -1958,9 +1964,10 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
       showToast(`Saved report for ${lab.test}`);
     }
 
-    /** Renders the Daily Logs table */
+    /** Renders the Daily Logs table (desktop) and card list (mobile) */
     function renderDailyLogsTable() {
       const tbody = document.getElementById('dailyLogsTableBody');
+      const mobileContainer = document.getElementById('dailyLogsMobileCards');
       const emptyState = document.getElementById('dailyEmptyState');
       if (!tbody || !emptyState) return;
       const ward = getFilteredWard();
@@ -2001,6 +2008,7 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
 
       if (rows.length === 0) {
         tbody.innerHTML = '';
+        if (mobileContainer) mobileContainer.innerHTML = '';
         emptyState.classList.remove('hidden');
         return;
       }
@@ -2008,7 +2016,7 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
       emptyState.classList.add('hidden');
       const activeId = document.activeElement?.id || '';
 
-      tbody.innerHTML = rows.map(({ patient: p, log }) => {
+      const rowModels = rows.map(({ patient: p, log }) => {
         const dayLabs = state.investigations.filter(i => i.patientId === p.id && i.date === log.date);
         const priorPendingLabs = state.investigations.filter(i => i.patientId === p.id && i.date < log.date && i.status !== 'Reported');
         const priorReportedLabs = state.investigations.filter(i => i.patientId === p.id && i.date < log.date && i.status === 'Reported');
@@ -2025,7 +2033,7 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
           const badgeCls = lab.status === 'Sent'
             ? 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25'
             : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25';
-          return `<button type="button" onclick="event.stopPropagation(); collectLabReport('${lab.id}')" title="Ordered ${formatShortDate(lab.date)} — Click to enter report" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-lg border ${badgeCls} hover:brightness-95 transition">
+          return `<button type="button" onclick="event.stopPropagation(); collectLabReport('${lab.id}')" title="Ordered ${formatShortDate(lab.date)} — Click to enter report" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg border ${badgeCls} hover:brightness-95 transition">
             <span>⏳</span>
             <span>${escapeHtml(lab.test)}</span>
             <span class="opacity-70">(${formatShortDate(lab.date)})</span>
@@ -2033,70 +2041,156 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
         }).join(' ');
 
         const reportedPriorHtml = priorReportedLabs.map(lab => `
-          <button type="button" onclick="event.stopPropagation(); collectLabReport('${lab.id}')" title="Done (${formatShortDate(lab.date)}) — Click to edit report" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-lg border bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25 hover:brightness-95 transition">
+          <button type="button" onclick="event.stopPropagation(); collectLabReport('${lab.id}')" title="Done (${formatShortDate(lab.date)}) — Click to edit report" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg border bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25 hover:brightness-95 transition">
             <span>✓</span>
             <span>${escapeHtml(lab.test)}:</span>
             <span class="font-bold">${escapeHtml(lab.result || 'Done')}</span>
           </button>
         `).join(' ');
 
-        const rowKey = `${p.id}_${log.date}`;
-        const inputCls = 'w-full text-xs bg-slate-50/80 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 rounded-lg px-2 py-1 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40';
+        return { p, log, labsHtml, pendingPriorHtml, reportedPriorHtml, rowKey: `${p.id}_${log.date}` };
+      });
 
-        return `
-          <tr onclick="handlePatientRowClick('${p.id}')" class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/5 transition group">
-            <td
-              class="py-3.5 px-5 align-top cursor-pointer select-none"
-              onpointerdown="startDischargePress(event, '${p.id}')"
-              onpointermove="moveDischargePress(event)"
-              onpointerup="cancelDischargePress()"
-              onpointerleave="cancelDischargePress()"
-              onpointercancel="cancelDischargePress()"
-              oncontextmenu="event.preventDefault(); event.stopPropagation(); dischargePatientWithUndo('${p.id}')"
-              title="Tap to open profile • Hold to discharge"
-            >
-              <div class="flex items-center gap-3">
-                <div class="w-8 h-8 rounded-xl text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm" style="background:${p.avatarColor || '#4f46e5'}">
+      const inputCls = 'w-full text-xs bg-slate-50/80 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 rounded-lg px-2 py-1 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40';
+      const mobileInputCls = 'w-full text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-xl px-3 py-2 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40';
+
+      tbody.innerHTML = rowModels.map(({ p, log, labsHtml, pendingPriorHtml, reportedPriorHtml, rowKey }) => `
+        <tr onclick="handlePatientRowClick('${p.id}')" class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/5 transition group">
+          <td
+            class="py-3.5 px-5 align-top cursor-pointer select-none"
+            onpointerdown="startDischargePress(event, '${p.id}')"
+            onpointermove="moveDischargePress(event)"
+            onpointerup="cancelDischargePress()"
+            onpointerleave="cancelDischargePress()"
+            onpointercancel="cancelDischargePress()"
+            oncontextmenu="event.preventDefault(); event.stopPropagation(); dischargePatientWithUndo('${p.id}')"
+            title="Tap to open profile • Hold to discharge"
+          >
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-xl text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm" style="background:${p.avatarColor || '#4f46e5'}">
+                ${escapeHtml(p.name.charAt(0).toUpperCase())}
+              </div>
+              <div class="min-w-0">
+                <div class="font-bold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition truncate">${escapeHtml(p.name)}</div>
+                <div class="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1.5 mt-0.5">
+                  <span class="font-semibold">${escapeHtml(p.ward)}</span>
+                  ${selectedDate === 'ALL' ? `<span>• ${formatShortDate(log.date)}</span>` : '<span>• Hold to discharge</span>'}
+                </div>
+              </div>
+            </div>
+          </td>
+          <td class="py-3.5 px-3 align-top text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(p.diagnosis || '—')}</td>
+          <td class="py-3.5 px-3 align-top" onclick="event.stopPropagation()">
+            <input id="inline_complaints_${rowKey}" type="text" value="${escapeAttr((log.complaints || []).join(', '))}" placeholder="Nil / C/O..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'complaints', this.value)" class="${inputCls}" />
+          </td>
+          <td class="py-3.5 px-3 align-top" onclick="event.stopPropagation()">
+            <input id="inline_vitals_${rowKey}" type="text" value="${escapeAttr(log.vitals || 'Stable')}" placeholder="Stable" onchange="updateInlineLogField('${p.id}', '${log.date}', 'vitals', this.value)" class="${inputCls}" />
+          </td>
+          <td class="py-3.5 px-3 align-top space-y-1.5" onclick="event.stopPropagation()">
+            <input id="inline_exam_${rowKey}" type="text" value="${escapeAttr(log.exam || '')}" placeholder="Exam..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'exam', this.value)" class="${inputCls}" />
+            <input id="inline_changes_${rowKey}" type="text" value="${escapeAttr(log.changesToday || '')}" placeholder="Changes today..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'changesToday', this.value)" class="${inputCls}" />
+          </td>
+          <td class="py-3.5 px-3 align-top" onclick="event.stopPropagation()">
+            <input id="inline_opinions_${rowKey}" type="text" value="${escapeAttr((log.opinions || []).join(', '))}" placeholder="Opinions..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'opinions', this.value)" class="${inputCls}" />
+          </td>
+          <td class="py-3.5 px-3 align-top space-y-1.5" onclick="event.stopPropagation()">
+            <div class="flex flex-wrap gap-1">${labsHtml}</div>
+            <div class="flex gap-1">
+              <input id="inline_newlab_${rowKey}" type="text" placeholder="+ Order lab..." onkeydown="if(event.key==='Enter'){event.preventDefault(); addInlineLabOrder('${p.id}', '${log.date}', this);}" class="flex-1 min-w-0 text-[11px] bg-slate-50/80 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 rounded-lg px-2 py-1 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+              <button type="button" onclick="addInlineLabOrder('${p.id}', '${log.date}', document.getElementById('inline_newlab_${rowKey}'))" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white">+</button>
+            </div>
+          </td>
+          <td class="py-3.5 px-5 align-top space-y-2" onclick="event.stopPropagation()">
+            <textarea id="inline_plan_${rowKey}" rows="2" placeholder="Today's plan..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'plan', this.value)" class="${inputCls} resize-y">${escapeHtml(log.plan || '')}</textarea>
+            ${pendingPriorHtml ? `<div class="space-y-1"><div class="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Pending from previous orders</div><div class="flex flex-wrap gap-1">${pendingPriorHtml}</div></div>` : ''}
+            ${reportedPriorHtml ? `<div class="space-y-1"><div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Collected Reports</div><div class="flex flex-wrap gap-1">${reportedPriorHtml}</div></div>` : ''}
+          </td>
+        </tr>
+      `).join('');
+
+      if (mobileContainer) {
+        mobileContainer.innerHTML = rowModels.map(({ p, log, labsHtml, pendingPriorHtml, reportedPriorHtml, rowKey }) => `
+          <div class="bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-4 space-y-3">
+            <!-- Patient Header (Hold name to discharge, tap to open profile) -->
+            <div class="flex items-start justify-between gap-3">
+              <div
+                class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer select-none"
+                onclick="handlePatientRowClick('${p.id}')"
+                onpointerdown="startDischargePress(event, '${p.id}')"
+                onpointermove="moveDischargePress(event)"
+                onpointerup="cancelDischargePress()"
+                onpointerleave="cancelDischargePress()"
+                onpointercancel="cancelDischargePress()"
+                oncontextmenu="event.preventDefault(); event.stopPropagation(); dischargePatientWithUndo('${p.id}')"
+              >
+                <div class="w-10 h-10 rounded-xl text-white text-sm font-bold flex items-center justify-center shrink-0 shadow-sm" style="background:${p.avatarColor || '#4f46e5'}">
                   ${escapeHtml(p.name.charAt(0).toUpperCase())}
                 </div>
                 <div class="min-w-0">
-                  <div class="font-bold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition truncate">${escapeHtml(p.name)}</div>
-                  <div class="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1.5 mt-0.5">
-                    <span class="font-semibold">${escapeHtml(p.ward)}</span>
-                    ${selectedDate === 'ALL' ? `<span>• ${formatShortDate(log.date)}</span>` : '<span>• Hold to discharge</span>'}
+                  <div class="font-extrabold text-base text-slate-900 dark:text-white truncate">${escapeHtml(p.name)}</div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                    <span class="font-semibold text-indigo-600 dark:text-indigo-400">${escapeHtml(p.ward)}</span>
+                    <span>• ${formatShortDate(log.date)}</span>
+                    <span class="text-[11px] opacity-75">• Hold to discharge</span>
                   </div>
                 </div>
               </div>
-            </td>
-            <td class="py-3.5 px-3 align-top text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(p.diagnosis || '—')}</td>
-            <td class="py-3.5 px-3 align-top" onclick="event.stopPropagation()">
-              <input id="inline_complaints_${rowKey}" type="text" value="${escapeAttr((log.complaints || []).join(', '))}" placeholder="Nil / C/O..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'complaints', this.value)" class="${inputCls}" />
-            </td>
-            <td class="py-3.5 px-3 align-top" onclick="event.stopPropagation()">
-              <input id="inline_vitals_${rowKey}" type="text" value="${escapeAttr(log.vitals || 'Stable')}" placeholder="Stable" onchange="updateInlineLogField('${p.id}', '${log.date}', 'vitals', this.value)" class="${inputCls}" />
-            </td>
-            <td class="py-3.5 px-3 align-top space-y-1.5" onclick="event.stopPropagation()">
-              <input id="inline_exam_${rowKey}" type="text" value="${escapeAttr(log.exam || '')}" placeholder="Exam..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'exam', this.value)" class="${inputCls}" />
-              <input id="inline_changes_${rowKey}" type="text" value="${escapeAttr(log.changesToday || '')}" placeholder="Changes today..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'changesToday', this.value)" class="${inputCls}" />
-            </td>
-            <td class="py-3.5 px-3 align-top" onclick="event.stopPropagation()">
-              <input id="inline_opinions_${rowKey}" type="text" value="${escapeAttr((log.opinions || []).join(', '))}" placeholder="Opinions..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'opinions', this.value)" class="${inputCls}" />
-            </td>
-            <td class="py-3.5 px-3 align-top space-y-1.5" onclick="event.stopPropagation()">
-              <div class="flex flex-wrap gap-1">${labsHtml}</div>
-              <div class="flex gap-1">
-                <input id="inline_newlab_${rowKey}" type="text" placeholder="+ Order lab..." onkeydown="if(event.key==='Enter'){event.preventDefault(); addInlineLabOrder('${p.id}', '${log.date}', this);}" class="flex-1 min-w-0 text-[11px] bg-slate-50/80 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 rounded-lg px-2 py-1 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
-                <button type="button" onclick="addInlineLabOrder('${p.id}', '${log.date}', document.getElementById('inline_newlab_${rowKey}'))" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white">+</button>
+              <button type="button" onclick="openPatientProfile('${p.id}')" class="text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0">
+                Profile ↗
+              </button>
+            </div>
+
+            <!-- Diagnosis -->
+            <div class="text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800/60 rounded-xl px-3 py-2 border border-slate-200/60 dark:border-slate-700/60">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">Diagnosis</span>
+              ${escapeHtml(p.diagnosis || '—')}
+            </div>
+
+            <!-- Editable Fields -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label for="m_inline_complaints_${rowKey}" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">C/O (Complaints)</label>
+                <input id="m_inline_complaints_${rowKey}" type="text" value="${escapeAttr((log.complaints || []).join(', '))}" placeholder="Nil / C/O..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'complaints', this.value)" class="${mobileInputCls}" />
               </div>
-            </td>
-            <td class="py-3.5 px-5 align-top space-y-2" onclick="event.stopPropagation()">
-              <textarea id="inline_plan_${rowKey}" rows="2" placeholder="Today's plan..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'plan', this.value)" class="${inputCls} resize-y">${escapeHtml(log.plan || '')}</textarea>
-              ${pendingPriorHtml ? `<div class="space-y-1"><div class="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Pending from previous orders</div><div class="flex flex-wrap gap-1">${pendingPriorHtml}</div></div>` : ''}
-              ${reportedPriorHtml ? `<div class="space-y-1"><div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Collected Reports</div><div class="flex flex-wrap gap-1">${reportedPriorHtml}</div></div>` : ''}
-            </td>
-          </tr>
-        `;
-      }).join('');
+              <div>
+                <label for="m_inline_vitals_${rowKey}" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Vitals / CBG</label>
+                <input id="m_inline_vitals_${rowKey}" type="text" value="${escapeAttr(log.vitals || 'Stable')}" placeholder="Stable" onchange="updateInlineLogField('${p.id}', '${log.date}', 'vitals', this.value)" class="${mobileInputCls}" />
+              </div>
+              <div>
+                <label for="m_inline_exam_${rowKey}" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Exam</label>
+                <input id="m_inline_exam_${rowKey}" type="text" value="${escapeAttr(log.exam || '')}" placeholder="Exam findings..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'exam', this.value)" class="${mobileInputCls}" />
+              </div>
+              <div>
+                <label for="m_inline_changes_${rowKey}" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Changes Today</label>
+                <input id="m_inline_changes_${rowKey}" type="text" value="${escapeAttr(log.changesToday || '')}" placeholder="Medication / changes..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'changesToday', this.value)" class="${mobileInputCls}" />
+              </div>
+              <div>
+                <label for="m_inline_opinions_${rowKey}" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Opinions Needed</label>
+                <input id="m_inline_opinions_${rowKey}" type="text" value="${escapeAttr((log.opinions || []).join(', '))}" placeholder="e.g. Ortho, Ophthal" onchange="updateInlineLogField('${p.id}', '${log.date}', 'opinions', this.value)" class="${mobileInputCls}" />
+              </div>
+            </div>
+
+            <!-- Today's Investigations -->
+            <div class="space-y-1.5">
+              <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Investigations (${formatShortDate(log.date)})</span>
+              ${labsHtml ? `<div class="flex flex-wrap gap-1.5">${labsHtml}</div>` : ''}
+              <div class="flex gap-2">
+                <input id="m_inline_newlab_${rowKey}" type="text" placeholder="+ Order lab..." onkeydown="if(event.key==='Enter'){event.preventDefault(); addInlineLabOrder('${p.id}', '${log.date}', this);}" class="${mobileInputCls} flex-1" />
+                <button type="button" onclick="addInlineLabOrder('${p.id}', '${log.date}', document.getElementById('m_inline_newlab_${rowKey}'))" class="text-sm font-bold px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white shrink-0">+ Add</button>
+              </div>
+            </div>
+
+            <!-- Plan -->
+            <div>
+              <label for="m_inline_plan_${rowKey}" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Plan</label>
+              <textarea id="m_inline_plan_${rowKey}" rows="2" placeholder="Today's plan..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'plan', this.value)" class="${mobileInputCls} resize-y">${escapeHtml(log.plan || '')}</textarea>
+            </div>
+
+            ${pendingPriorHtml ? `<div class="space-y-1 pt-1"><div class="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Pending from previous orders</div><div class="flex flex-wrap gap-1.5">${pendingPriorHtml}</div></div>` : ''}
+            ${reportedPriorHtml ? `<div class="space-y-1 pt-1"><div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Collected Reports</div><div class="flex flex-wrap gap-1.5">${reportedPriorHtml}</div></div>` : ''}
+          </div>
+        `).join('');
+      }
 
       if (activeId) {
         const el = document.getElementById(activeId);
