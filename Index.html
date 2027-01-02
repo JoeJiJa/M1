@@ -827,6 +827,7 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-semibold px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 fade-in">
     <span id="toastIcon">✅</span>
     <span id="toastMsg">Saved!</span>
+    <button id="toastUndoBtn" type="button" class="hidden ml-2 px-2.5 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold transition">Undo</button>
   </div>
 
   <!-- ==================== APPLICATION LOGIC ==================== -->
@@ -1386,6 +1387,27 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
         const existingPatients = await getDocs(wardCol('patients'));
         if (existingPatients.empty) {
           await seedCloudWorkspace(createInitialData());
+        } else {
+          const todayStr = getLocalDateStr(0);
+          const yesterdayStr = getLocalDateStr(-1);
+          const log1Snap = await getDoc(wardDoc('logs', 'log_1'));
+          if (log1Snap.exists() && log1Snap.data().date === todayStr) {
+            const migBatch = writeBatch(db);
+            for (const lid of ['log_1', 'log_2', 'log_3', 'log_4']) {
+              const s = await getDoc(wardDoc('logs', lid));
+              if (s.exists() && s.data().date === todayStr) {
+                migBatch.set(wardDoc('logs', lid), { ...s.data(), date: yesterdayStr });
+              }
+            }
+            for (let i = 1; i <= 13; i++) {
+              const labId = `lab_${i}`;
+              const ls = await getDoc(wardDoc('investigations', labId));
+              if (ls.exists() && ls.data().date === todayStr) {
+                migBatch.set(wardDoc('investigations', labId), { ...ls.data(), date: yesterdayStr });
+              }
+            }
+            await migBatch.commit();
+          }
         }
       } catch (err) {
         handleFirestoreError(err, 'list', `wards/${activeWardId}/patients`);
@@ -1815,6 +1837,127 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
       return colors[sum % colors.length];
     }
 
+    let longPressTimer = null;
+    let suppressNextRowClick = false;
+    let longPressStartPos = null;
+
+    function startDischargePress(event, patientId) {
+      cancelDischargePress();
+      longPressStartPos = { x: event.clientX || 0, y: event.clientY || 0 };
+      longPressTimer = setTimeout(() => {
+        longPressTimer = null;
+        suppressNextRowClick = true;
+        setTimeout(() => { suppressNextRowClick = false; }, 400);
+        dischargePatientWithUndo(patientId);
+      }, 550);
+    }
+
+    function moveDischargePress(event) {
+      if (!longPressTimer || !longPressStartPos) return;
+      const dx = Math.abs((event.clientX || 0) - longPressStartPos.x);
+      const dy = Math.abs((event.clientY || 0) - longPressStartPos.y);
+      if (dx > 10 || dy > 10) cancelDischargePress();
+    }
+
+    function cancelDischargePress() {
+      if (longPressTimer) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+      longPressStartPos = null;
+    }
+
+    function handlePatientRowClick(patientId) {
+      if (suppressNextRowClick) {
+        suppressNextRowClick = false;
+        return;
+      }
+      openPatientProfile(patientId);
+    }
+
+    async function dischargePatientWithUndo(patientId) {
+      const patient = state.patients.find(p => p.id === patientId);
+      if (!patient || patient.status === 'Discharged') return;
+      const prevStatus = patient.status || 'Admitted';
+      patient.status = 'Discharged';
+      renderApp();
+      await syncPatient(patient);
+      showToast(`${patient.name} discharged`, '🏥', async () => {
+        patient.status = prevStatus;
+        renderApp();
+        await syncPatient(patient);
+        showToast(`${patient.name} restored to Admitted`, '✅');
+      }, 8000);
+    }
+
+    function getOrCreateLog(patientId, logDate) {
+      let log = state.logs.find(l => l.patientId === patientId && l.date === logDate);
+      if (!log) {
+        log = {
+          id: `log_${patientId}_${logDate}`,
+          patientId,
+          date: logDate,
+          complaints: [],
+          vitals: 'Stable',
+          exam: '',
+          changesToday: '',
+          opinions: [],
+          plan: ''
+        };
+        state.logs.push(log);
+      }
+      return log;
+    }
+
+    async function updateInlineLogField(patientId, logDate, field, rawValue) {
+      const log = getOrCreateLog(patientId, logDate);
+      if (field === 'complaints' || field === 'opinions') {
+        log[field] = String(rawValue || '')
+          .split(',')
+          .map(s => s.trim())
+          .filter(Boolean);
+      } else {
+        log[field] = String(rawValue || '').trim();
+      }
+      saveWorkspaceCache(state);
+      updateStats();
+      await syncLog(log);
+    }
+
+    async function addInlineLabOrder(patientId, logDate, inputEl) {
+      const testName = (inputEl?.value || '').trim();
+      if (!testName) return;
+      const lab = {
+        id: uid('lab'),
+        patientId,
+        date: logDate,
+        test: testName,
+        status: 'Planned',
+        result: '',
+        reportImage: null
+      };
+      state.investigations.push(lab);
+      inputEl.value = '';
+      renderApp();
+      await syncInvestigation(lab);
+      showToast(`Ordered ${testName} for ${formatShortDate(logDate)}`);
+    }
+
+    async function collectLabReport(labId) {
+      const lab = state.investigations.find(l => l.id === labId);
+      if (!lab) return;
+      const nextResult = window.prompt(
+        `Enter report for ${lab.test} (${formatShortDate(lab.date)}):`,
+        lab.result || ''
+      );
+      if (nextResult === null) return;
+      lab.result = nextResult.trim();
+      lab.status = 'Reported';
+      renderApp();
+      await syncInvestigation(lab);
+      showToast(`Saved report for ${lab.test}`);
+    }
+
     /** Renders the Daily Logs table */
     function renderDailyLogsTable() {
       const tbody = document.getElementById('dailyLogsTableBody');
@@ -1822,45 +1965,96 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
       if (!tbody || !emptyState) return;
       const ward = getFilteredWard();
 
-      const filteredLogs = state.logs
-        .filter(l => {
-          const p = state.patients.find(pt => pt.id === l.patientId);
-          if (!p) return false;
-          if (ward !== 'ALL' && p.ward !== ward) return false;
-          return selectedDate === 'ALL' || l.date === selectedDate;
-        })
-        .sort((a, b) => b.date.localeCompare(a.date));
+      let rows = [];
+      if (selectedDate === 'ALL') {
+        rows = state.logs
+          .filter(l => {
+            const p = state.patients.find(pt => pt.id === l.patientId);
+            if (!p || p.status === 'Discharged') return false;
+            return ward === 'ALL' || p.ward === ward;
+          })
+          .sort((a, b) => b.date.localeCompare(a.date))
+          .map(log => ({
+            patient: state.patients.find(pt => pt.id === log.patientId),
+            log
+          }));
+      } else {
+        const activePatients = state.patients.filter(p =>
+          p.status !== 'Discharged' && (ward === 'ALL' || p.ward === ward)
+        );
+        rows = activePatients.map(p => {
+          const existing = state.logs.find(l => l.patientId === p.id && l.date === selectedDate);
+          const log = existing || {
+            id: `log_${p.id}_${selectedDate}`,
+            patientId: p.id,
+            date: selectedDate,
+            complaints: [],
+            vitals: 'Stable',
+            exam: '',
+            changesToday: '',
+            opinions: [],
+            plan: ''
+          };
+          return { patient: p, log };
+        });
+      }
 
-      if (filteredLogs.length === 0) {
+      if (rows.length === 0) {
         tbody.innerHTML = '';
         emptyState.classList.remove('hidden');
         return;
       }
 
       emptyState.classList.add('hidden');
-      tbody.innerHTML = filteredLogs.map(log => {
-        const p = state.patients.find(pt => pt.id === log.patientId);
+      const activeId = document.activeElement?.id || '';
+
+      tbody.innerHTML = rows.map(({ patient: p, log }) => {
         const dayLabs = state.investigations.filter(i => i.patientId === p.id && i.date === log.date);
-
-        const complaintsHtml = (log.complaints && log.complaints.length ? log.complaints : ['Nil'])
-          .map(c => `<span class="inline-flex items-center text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${getComplaintBadgeClass(c)}">${escapeHtml(c)}</span>`)
-          .join(' ');
-
-        const opinionsHtml = (log.opinions || [])
-          .map(o => `<span class="inline-flex items-center text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${getOpinionBadgeClass(o)}">${escapeHtml(o)}</span>`)
-          .join(' ');
+        const priorPendingLabs = state.investigations.filter(i => i.patientId === p.id && i.date < log.date && i.status !== 'Reported');
+        const priorReportedLabs = state.investigations.filter(i => i.patientId === p.id && i.date < log.date && i.status === 'Reported');
 
         const labsHtml = dayLabs.map(lab => {
           const dotColor = lab.status === 'Reported' ? 'bg-emerald-500' : lab.status === 'Sent' ? 'bg-sky-500' : 'bg-amber-400';
-          return `<span onclick="event.stopPropagation(); cycleLabStatus('${lab.id}')" title="${escapeHtml(lab.status)}${lab.result ? ': ' + escapeHtml(lab.result) : ''} (Click to cycle)" class="cursor-pointer inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-lg border ${getLabChipClass(lab.test)} hover:scale-[1.03] transition">
+          return `<span onclick="event.stopPropagation(); ${lab.status === 'Sent' ? `collectLabReport('${lab.id}')` : `cycleLabStatus('${lab.id}')`}" title="${escapeHtml(lab.status)}${lab.result ? ': ' + escapeHtml(lab.result) : ''} (Click to update)" class="cursor-pointer inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-lg border ${getLabChipClass(lab.test)} hover:scale-[1.03] transition">
             <span class="w-1.5 h-1.5 rounded-full ${dotColor}"></span>
-            ${escapeHtml(lab.test)}
+            ${escapeHtml(lab.test)}${lab.result ? `: <span class="font-bold">${escapeHtml(lab.result)}</span>` : ''}
           </span>`;
         }).join(' ');
 
+        const pendingPriorHtml = priorPendingLabs.map(lab => {
+          const badgeCls = lab.status === 'Sent'
+            ? 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25'
+            : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25';
+          return `<button type="button" onclick="event.stopPropagation(); collectLabReport('${lab.id}')" title="Ordered ${formatShortDate(lab.date)} — Click to enter report" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-lg border ${badgeCls} hover:brightness-95 transition">
+            <span>⏳</span>
+            <span>${escapeHtml(lab.test)}</span>
+            <span class="opacity-70">(${formatShortDate(lab.date)})</span>
+          </button>`;
+        }).join(' ');
+
+        const reportedPriorHtml = priorReportedLabs.map(lab => `
+          <button type="button" onclick="event.stopPropagation(); collectLabReport('${lab.id}')" title="Done (${formatShortDate(lab.date)}) — Click to edit report" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-lg border bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25 hover:brightness-95 transition">
+            <span>✓</span>
+            <span>${escapeHtml(lab.test)}:</span>
+            <span class="font-bold">${escapeHtml(lab.result || 'Done')}</span>
+          </button>
+        `).join(' ');
+
+        const rowKey = `${p.id}_${log.date}`;
+        const inputCls = 'w-full text-xs bg-slate-50/80 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 rounded-lg px-2 py-1 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40';
+
         return `
-          <tr onclick="openPatientProfile('${p.id}')" class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/5 cursor-pointer transition group">
-            <td class="py-3.5 px-5 align-top">
+          <tr onclick="handlePatientRowClick('${p.id}')" class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/5 transition group">
+            <td
+              class="py-3.5 px-5 align-top cursor-pointer select-none"
+              onpointerdown="startDischargePress(event, '${p.id}')"
+              onpointermove="moveDischargePress(event)"
+              onpointerup="cancelDischargePress()"
+              onpointerleave="cancelDischargePress()"
+              onpointercancel="cancelDischargePress()"
+              oncontextmenu="event.preventDefault(); event.stopPropagation(); dischargePatientWithUndo('${p.id}')"
+              title="Tap to open profile • Hold to discharge"
+            >
               <div class="flex items-center gap-3">
                 <div class="w-8 h-8 rounded-xl text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm" style="background:${p.avatarColor || '#4f46e5'}">
                   ${escapeHtml(p.name.charAt(0).toUpperCase())}
@@ -1869,29 +2063,45 @@ F/u biopsy report" class="w-full text-sm font-mono bg-slate-50 dark:bg-slate-950
                   <div class="font-bold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition truncate">${escapeHtml(p.name)}</div>
                   <div class="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1.5 mt-0.5">
                     <span class="font-semibold">${escapeHtml(p.ward)}</span>
-                    ${selectedDate === 'ALL' ? `<span>• ${formatShortDate(log.date)}</span>` : ''}
+                    ${selectedDate === 'ALL' ? `<span>• ${formatShortDate(log.date)}</span>` : '<span>• Hold to discharge</span>'}
                   </div>
                 </div>
               </div>
             </td>
             <td class="py-3.5 px-3 align-top text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(p.diagnosis || '—')}</td>
-            <td class="py-3.5 px-3 align-top"><div class="flex flex-wrap gap-1">${complaintsHtml}</div></td>
-            <td class="py-3.5 px-3 align-top">
-              <span class="inline-block text-xs font-semibold px-2.5 py-1 rounded-xl bg-violet-500/10 text-violet-700 dark:text-violet-300 border border-violet-500/20">
-                ${escapeHtml(log.vitals || 'Stable')}
-              </span>
+            <td class="py-3.5 px-3 align-top" onclick="event.stopPropagation()">
+              <input id="inline_complaints_${rowKey}" type="text" value="${escapeAttr((log.complaints || []).join(', '))}" placeholder="Nil / C/O..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'complaints', this.value)" class="${inputCls}" />
             </td>
-            <td class="py-3.5 px-3 align-top text-xs text-slate-600 dark:text-slate-300 space-y-1">
-              ${log.exam ? `<div><span class="font-semibold text-slate-800 dark:text-slate-200">Exam:</span> ${escapeHtml(log.exam)}</div>` : ''}
-              ${log.changesToday ? `<div class="text-indigo-600 dark:text-indigo-400 font-semibold">• ${escapeHtml(log.changesToday)}</div>` : ''}
-              ${!log.exam && !log.changesToday ? '<span class="text-slate-300 dark:text-slate-700">—</span>' : ''}
+            <td class="py-3.5 px-3 align-top" onclick="event.stopPropagation()">
+              <input id="inline_vitals_${rowKey}" type="text" value="${escapeAttr(log.vitals || 'Stable')}" placeholder="Stable" onchange="updateInlineLogField('${p.id}', '${log.date}', 'vitals', this.value)" class="${inputCls}" />
             </td>
-            <td class="py-3.5 px-3 align-top"><div class="flex flex-wrap gap-1">${opinionsHtml || '<span class="text-slate-300 dark:text-slate-700 text-xs">—</span>'}</div></td>
-            <td class="py-3.5 px-3 align-top"><div class="flex flex-wrap gap-1.5">${labsHtml || '<span class="text-slate-300 dark:text-slate-700 text-xs">—</span>'}</div></td>
-            <td class="py-3.5 px-5 align-top text-xs text-slate-700 dark:text-slate-300 leading-relaxed">${escapeHtml(log.plan || '—')}</td>
+            <td class="py-3.5 px-3 align-top space-y-1.5" onclick="event.stopPropagation()">
+              <input id="inline_exam_${rowKey}" type="text" value="${escapeAttr(log.exam || '')}" placeholder="Exam..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'exam', this.value)" class="${inputCls}" />
+              <input id="inline_changes_${rowKey}" type="text" value="${escapeAttr(log.changesToday || '')}" placeholder="Changes today..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'changesToday', this.value)" class="${inputCls}" />
+            </td>
+            <td class="py-3.5 px-3 align-top" onclick="event.stopPropagation()">
+              <input id="inline_opinions_${rowKey}" type="text" value="${escapeAttr((log.opinions || []).join(', '))}" placeholder="Opinions..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'opinions', this.value)" class="${inputCls}" />
+            </td>
+            <td class="py-3.5 px-3 align-top space-y-1.5" onclick="event.stopPropagation()">
+              <div class="flex flex-wrap gap-1">${labsHtml}</div>
+              <div class="flex gap-1">
+                <input id="inline_newlab_${rowKey}" type="text" placeholder="+ Order lab..." onkeydown="if(event.key==='Enter'){event.preventDefault(); addInlineLabOrder('${p.id}', '${log.date}', this);}" class="flex-1 min-w-0 text-[11px] bg-slate-50/80 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 rounded-lg px-2 py-1 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+                <button type="button" onclick="addInlineLabOrder('${p.id}', '${log.date}', document.getElementById('inline_newlab_${rowKey}'))" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white">+</button>
+              </div>
+            </td>
+            <td class="py-3.5 px-5 align-top space-y-2" onclick="event.stopPropagation()">
+              <textarea id="inline_plan_${rowKey}" rows="2" placeholder="Today's plan..." onchange="updateInlineLogField('${p.id}', '${log.date}', 'plan', this.value)" class="${inputCls} resize-y">${escapeHtml(log.plan || '')}</textarea>
+              ${pendingPriorHtml ? `<div class="space-y-1"><div class="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Pending from previous orders</div><div class="flex flex-wrap gap-1">${pendingPriorHtml}</div></div>` : ''}
+              ${reportedPriorHtml ? `<div class="space-y-1"><div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Collected Reports</div><div class="flex flex-wrap gap-1">${reportedPriorHtml}</div></div>` : ''}
+            </td>
           </tr>
         `;
       }).join('');
+
+      if (activeId) {
+        const el = document.getElementById(activeId);
+        if (el && el.focus) el.focus();
+      }
     }
 
     /** Renders the Master Patients grid */
@@ -3148,14 +3358,28 @@ Plan:
     }
 
     let toastTimer = null;
-    function showToast(msg, icon = '✅') {
+    function showToast(msg, icon = '✅', onUndo = null, durationMs = 3000) {
       const el = document.getElementById('toast');
+      const undoBtn = document.getElementById('toastUndoBtn');
       if (!el) return;
       document.getElementById('toastMsg').textContent = msg;
       document.getElementById('toastIcon').textContent = icon;
+      if (undoBtn) {
+        if (typeof onUndo === 'function') {
+          undoBtn.classList.remove('hidden');
+          undoBtn.onclick = () => {
+            clearTimeout(toastTimer);
+            el.classList.add('hidden');
+            onUndo();
+          };
+        } else {
+          undoBtn.classList.add('hidden');
+          undoBtn.onclick = null;
+        }
+      }
       el.classList.remove('hidden');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), durationMs);
     }
 
     function escapeHtml(str) {
@@ -3176,6 +3400,14 @@ Plan:
       handleLogout,
       addAllowedLoginId,
       removeAllowedLoginId,
+      startDischargePress,
+      moveDischargePress,
+      cancelDischargePress,
+      handlePatientRowClick,
+      dischargePatientWithUndo,
+      updateInlineLogField,
+      addInlineLabOrder,
+      collectLabReport,
       renderApp,
       toggleTheme,
       openHandoverModal,
